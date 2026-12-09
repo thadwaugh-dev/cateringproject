@@ -1,3 +1,6 @@
 ﻿__pycache__/
 *.py[cod]
 *.zip
+
+# Nightly Odoo backups from scripts/backup_odoo.ps1 stay off this repo.
+/OdooBackups/
