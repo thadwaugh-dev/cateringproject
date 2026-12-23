@@ -208,7 +208,7 @@ bantime = 1h
 [odoo-login]
 enabled = true
 filter = odoo-login
-logpath = /var/log/odoo/odoo.log
+logpath = /var/log/odoo/odoo-server.log
 maxretry = 8
 findtime = 10m
 bantime = 1h

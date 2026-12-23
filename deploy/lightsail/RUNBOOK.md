@@ -172,7 +172,7 @@ Open `https://catering.example.com` and log in. Open one old quotation and confi
 ## 10. Checks
 
 - `https://catering.example.com` shows the login page. `http://` redirects to `https://`.
-- `https://catering.example.com/web/database/manager` returns 404.
+- `https://catering.example.com/web/database/manager` returns 404. The same block covers `/web/database/selector` and the other `/web/database` paths.
 - A BYOP order computes a Food Sheet and a Driver Pull Sheet, and Print produces a PDF with the company header.
 - Three users can log in: Thad, Michelle, and the Fayetteville manager. Each user has only the companies they should see.
 
@@ -216,9 +216,11 @@ On the server, one command. It backs up first, pulls the branch, and upgrades th
 sudo bash /opt/cateringproject/deploy/lightsail/update.sh
 ```
 
-You should see `Upgrade finished.`
+You should see `Upgrade finished.` If the upgrade fails, the script puts the previous code and the backup from before the update back, then starts Odoo.
 
 ### Rollback
+
+If you need to roll back by hand after a finished update:
 
 1. Note the backup folder printed by the update, or the newest folder in `/var/backups/cateringops`.
 2. Put the code back: `sudo git -C /opt/cateringproject reset --hard PREVIOUS_COMMIT`
