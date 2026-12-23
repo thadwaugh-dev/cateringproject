@@ -35,7 +35,9 @@ if ! sudo -u postgres psql -tAc "SELECT 1 FROM pg_database WHERE datname='${DB_N
 fi
 
 # --without-demo with no module list disables demo data for every module.
-if ! sudo -u odoo odoo -c "$CONF" -d "$DB_NAME" -i catering_ops --without-demo --stop-after-init > "$LOG" 2>&1; then
+# workers=0 keeps this a one-shot process. The service config uses workers=2,
+# and that prefork mode does not exit on --stop-after-init.
+if ! sudo -u odoo odoo -c "$CONF" -d "$DB_NAME" -i catering_ops --without-demo --workers=0 --stop-after-init --logfile "$LOG"; then
   echo "Install failed. Last lines of ${LOG}:"
   tail -30 "$LOG"
   start_odoo
