@@ -192,6 +192,15 @@ sudo bash /opt/cateringproject/deploy/lightsail/load_fayetteville.sh --apply
 
 A second run updates the same Fayetteville records. It does not create duplicates, and it does not overwrite a price that was changed online unless you also pass `--force-prices`. Little Rock records are left alone.
 
+Copy the private client folder to the server. Do not put those CSV files in git. Preview first, then apply:
+
+```bash
+sudo bash /opt/cateringproject/deploy/lightsail/load_fayetteville_clients.sh /path/to/folder
+sudo bash /opt/cateringproject/deploy/lightsail/load_fayetteville_clients.sh /path/to/folder --apply
+```
+
+The preview writes nothing. Apply takes a backup, then loads Fayetteville businesses, clients, venues, and rep-clinic links. A second apply keeps website edits and extra links. Little Rock records are left alone. The output shows counts and loader keys only.
+
 Open `https://catering.example.com` and log in. Open one old quotation and confirm the Food Sheet still computes.
 
 **Cutover.** After that check, the Windows Odoo is not used for real orders. Do not Charge or save new orders there. New orders happen only on the https site. The PC’s job after cutover is to download the nightly server backup.
