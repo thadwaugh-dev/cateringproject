@@ -65,6 +65,50 @@ start_service() {
   fi
 }
 
+stop_odoo() {
+  if have_systemd; then
+    systemctl stop odoo || true
+  else
+    service odoo stop || true
+  fi
+}
+
+disable_odoo() {
+  if have_systemd; then
+    systemctl disable odoo || true
+  else
+    update-rc.d odoo disable || true
+  fi
+}
+
+enable_odoo() {
+  if have_systemd; then
+    systemctl enable odoo
+  else
+    update-rc.d odoo enable || true
+  fi
+}
+
+db_exists() {
+  sudo -u postgres psql -tAc "SELECT 1 FROM pg_database WHERE datname='CateringOps'" | grep -q 1
+}
+
+catering_ops_installed() {
+  db_exists || return 1
+  local state
+  state="$(sudo -u postgres psql -d CateringOps -tAc "SELECT state FROM ir_module_module WHERE name='catering_ops'" 2>/dev/null | tr -d '[:space:]')"
+  [[ "$state" == "installed" ]]
+}
+
+drop_blank_cateringops() {
+  if db_exists && ! catering_ops_installed; then
+    echo "Removing a blank auto-created CateringOps database. The default admin login must not stay live."
+    sudo -u postgres psql -c "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname='CateringOps' AND pid <> pg_backend_pid();" >/dev/null || true
+    sudo -u postgres dropdb --if-exists CateringOps
+    rm -rf /var/lib/odoo/filestore/CateringOps
+  fi
+}
+
 export DEBIAN_FRONTEND=noninteractive
 
 echo "Setting timezone to America/Chicago."
@@ -91,6 +135,9 @@ echo 'deb [signed-by=/usr/share/keyrings/odoo-archive-keyring.gpg] https://night
   > /etc/apt/sources.list.d/odoo.list
 apt-get update
 apt-get install -y odoo
+# The Odoo package starts the service itself and can auto-create a blank database.
+stop_odoo
+disable_odoo
 
 WK_DEB="/tmp/wkhtmltox_0.12.6.1-3.jammy_amd64.deb"
 if ! wkhtmltopdf --version 2>/dev/null | grep -q 'patched qt'; then
@@ -102,6 +149,7 @@ fi
 wkhtmltopdf --version | grep -q 'patched qt'
 
 start_service postgresql
+drop_blank_cateringops
 
 DB_PASS_FILE="/root/cateringops-db-password"
 if [[ ! -f "$DB_PASS_FILE" ]]; then
@@ -264,11 +312,22 @@ else
   fi
 fi
 
-start_service odoo
-
-echo
-echo "Setup finished."
-echo "Site: https://${DOMAIN}"
+drop_blank_cateringops
+if catering_ops_installed; then
+  enable_odoo
+  start_service odoo
+  echo
+  echo "Setup finished."
+  echo "Site: https://${DOMAIN}"
+  echo "Odoo is enabled and running because CateringOps already has catering_ops installed."
+else
+  stop_odoo
+  disable_odoo
+  echo
+  echo "Setup finished."
+  echo "Site: https://${DOMAIN}"
+  echo "Odoo is off until the import. Do not start it on a blank database."
+fi
 echo "Master password is only in ${MASTER_FILE} on this server."
 echo "Database password is only in ${DB_PASS_FILE} on this server."
 echo "Stripe key line is still blank until Thad types it in ${CONF}."

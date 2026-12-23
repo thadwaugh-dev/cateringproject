@@ -22,9 +22,19 @@ stop_odoo() {
 
 start_odoo() {
   if [[ -d /run/systemd/system ]]; then
+    systemctl enable odoo
     systemctl start odoo
   else
+    update-rc.d odoo enable || true
     service odoo start
+  fi
+}
+
+keep_odoo_stopped() {
+  if [[ -d /run/systemd/system ]]; then
+    systemctl stop odoo || true
+  else
+    service odoo stop || true
   fi
 }
 
@@ -77,6 +87,7 @@ sudo -u postgres createdb -O odoo "$TMP_DB"
 # --no-owner skips restored ownership so a missing Windows role does not fail the restore.
 if ! sudo -u postgres pg_restore --no-owner --role=odoo --dbname="$TMP_DB" < "$SRC/database.dump"; then
   drop_temp_restore
+  keep_odoo_stopped
   echo "pg_restore failed. The import stopped. The existing ${DB_NAME} database and filestore were left in place. Odoo is left stopped."
   exit 1
 fi
@@ -170,6 +181,7 @@ echo "catering_ops version before upgrade: ${installed_version:-missing}"
 if ! sudo -u odoo odoo -c "$CONF" -d "$DB_NAME" -u catering_ops --workers=0 --stop-after-init --logfile "$LOG"; then
   echo "catering_ops upgrade failed after the restore. Last lines of ${LOG}:"
   tail -30 "$LOG" || true
+  keep_odoo_stopped
   echo "Odoo is left stopped."
   exit 1
 fi

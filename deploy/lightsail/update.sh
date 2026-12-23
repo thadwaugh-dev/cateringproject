@@ -17,10 +17,18 @@ fi
 
 start_odoo() {
   if [[ -d /run/systemd/system ]]; then
+    systemctl enable odoo
     systemctl start odoo
   else
+    update-rc.d odoo enable || true
     service odoo start
   fi
+}
+
+catering_ops_installed() {
+  local state
+  state="$(sudo -u postgres psql -d "$DB_NAME" -tAc "SELECT state FROM ir_module_module WHERE name='catering_ops'" 2>/dev/null | tr -d '[:space:]')"
+  [[ "$state" == "installed" ]]
 }
 
 stop_odoo() {
@@ -30,6 +38,12 @@ stop_odoo() {
     service odoo stop || true
   fi
 }
+
+if ! catering_ops_installed; then
+  stop_odoo
+  echo "catering_ops is not installed on ${DB_NAME}. Update stopped. Odoo is left stopped."
+  exit 1
+fi
 
 echo "Taking a backup before the upgrade."
 /usr/local/sbin/cateringops-backup
@@ -47,7 +61,11 @@ if ! git -C "$REPO" fetch origin "$BRANCH" \
   || ! git -C "$REPO" pull --ff-only origin "$BRANCH"; then
   git -C "$REPO" reset --hard "$PREV" || true
   echo "Could not pull ${BRANCH}. Code was left at the previous commit. Odoo was not upgraded."
-  start_odoo || true
+  if catering_ops_installed; then
+    start_odoo || true
+  else
+    stop_odoo
+  fi
   exit 1
 fi
 echo "New commit: $(git -C "$REPO" rev-parse --short HEAD)"

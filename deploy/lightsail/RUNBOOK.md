@@ -91,15 +91,28 @@ This takes several minutes. It installs PostgreSQL, Odoo 18 Community from the o
 
 `--skip-firewall` is for a test machine only. It leaves the Ubuntu firewall off. Do not use it on the real server.
 
-You should see `Setup finished.` and `https://catering.example.com`.
+You should see `Setup finished.` and `Odoo is off until the import.`
 
-The real server does not install a blank database. After setup, restore the workbench copy in step 9. A fresh install of `catering_ops` is only for a scratch test. If you ever need one:
+The real server does not install a blank database. Setup leaves Odoo stopped and disabled until the import. Starting Odoo with `db_name = CateringOps` and no such database creates a blank database whose default login is admin/admin. Do not start Odoo by hand before the import.
+
+If this server already ran an older setup and Odoo created that blank database, stop Odoo, then update only the code before the import:
+
+```bash
+sudo systemctl stop odoo
+sudo git -C /opt/cateringproject fetch origin cursor/customer-venue-crm-e690
+sudo git -C /opt/cateringproject checkout cursor/customer-venue-crm-e690
+sudo git -C /opt/cateringproject pull --ff-only origin cursor/customer-venue-crm-e690
+```
+
+That updates the files only. It does not start Odoo. Then run the import in step 9. The import replaces a blank auto-created CateringOps database if one is still there.
+
+A fresh install of `catering_ops` is only for a scratch test. If you ever need one:
 
 ```bash
 sudo bash /opt/cateringproject/deploy/lightsail/install_module.sh
 ```
 
-That command stops Odoo, installs the module with no demo data, and starts Odoo again.
+That command stops Odoo, installs the module with no demo data, replaces the default admin password, and starts Odoo again. The new admin password is only in `/root/cateringops-admin-password` on the server.
 
 The master password is only in `/root/cateringops-master-password` on the server. Do not paste it into chat.
 
@@ -111,7 +124,7 @@ On the server:
 sudo nano /etc/odoo/odoo.conf
 ```
 
-Find the line that starts with `catering_stripe_secret_key_fayetteville`. Type the live restricted key after the equals sign. Save. Then:
+Find the line that starts with `catering_stripe_secret_key_fayetteville`. Type the live restricted key after the equals sign. Save. Then, only after the import has started Odoo:
 
 ```bash
 sudo systemctl restart odoo
@@ -155,7 +168,7 @@ sudo mv /tmp/database.dump /tmp/filestore.tar.gz /tmp/postgres_version.txt /tmp/
 sudo BASE_URL=https://catering.example.com bash /opt/cateringproject/deploy/lightsail/import_database.sh /tmp/cateringops-move
 ```
 
-You should see the version check pass, then counts for partners, venues, orders, and saved cards. Write those counts down and compare them with the PC.
+You should see the version check pass, then counts for partners, venues, orders, and saved cards. Write those counts down and compare them with the PC. A successful import enables Odoo and starts it. A failed import leaves Odoo stopped.
 
 Then remove test-mode saved cards. Test `cus_` and `pm_` ids belong to the Stripe test account. The live key cannot charge them. If they stay, Charge tries the saved test card, Stripe rejects it, and the order is marked failed instead of opening the card page. This step deletes those saved-card rows only. Paid payment history stays. The next live charge asks for the card again.
 

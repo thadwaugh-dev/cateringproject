@@ -27,7 +27,10 @@ echo "Recreating database ${DB_NAME}."
 sudo -u postgres psql -c "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = '${DB_NAME}' AND pid <> pg_backend_pid();" >/dev/null
 sudo -u postgres dropdb --if-exists "$DB_NAME"
 sudo -u postgres createdb -O odoo "$DB_NAME"
-sudo -u postgres pg_restore --no-owner --role=odoo --dbname="$DB_NAME" < "$SRC/database.dump"
+if ! sudo -u postgres pg_restore --no-owner --role=odoo --dbname="$DB_NAME" < "$SRC/database.dump"; then
+  echo "pg_restore failed. Restore stopped. Odoo is left stopped."
+  exit 1
+fi
 
 filestore="${DATA_DIR}/filestore/${DB_NAME}"
 rm -rf "$filestore"
@@ -35,9 +38,17 @@ mkdir -p "$filestore"
 tar -C "$filestore" -xzf "$SRC/filestore.tar.gz"
 chown -R odoo:odoo "${DATA_DIR}/filestore"
 
+module_state="$(sudo -u postgres psql -d "$DB_NAME" -tAc "SELECT state FROM ir_module_module WHERE name='catering_ops'" | tr -d '[:space:]')"
+if [[ "$module_state" != "installed" ]]; then
+  echo "catering_ops is not installed in the restored database. Odoo is left stopped."
+  exit 1
+fi
+
 if [[ -d /run/systemd/system ]]; then
+  systemctl enable odoo
   systemctl start odoo
 else
+  update-rc.d odoo enable || true
   service odoo start
 fi
 echo "Restore finished. Log in and open a quotation you expect to see."

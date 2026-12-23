@@ -23,8 +23,10 @@ stop_odoo() {
 
 start_odoo() {
   if [[ -d /run/systemd/system ]]; then
+    systemctl enable odoo
     systemctl start odoo
   else
+    update-rc.d odoo enable || true
     service odoo start
   fi
 }
@@ -40,8 +42,30 @@ fi
 if ! sudo -u odoo odoo -c "$CONF" -d "$DB_NAME" -i catering_ops --without-demo --workers=0 --stop-after-init --logfile "$LOG"; then
   echo "Install failed. Last lines of ${LOG}:"
   tail -30 "$LOG"
-  start_odoo
+  stop_odoo
+  echo "Odoo is left stopped so the default admin login is not served."
+  exit 1
+fi
+
+ADMIN_FILE="/root/cateringops-admin-password"
+if [[ ! -f "$ADMIN_FILE" ]]; then
+  openssl rand -base64 24 | tr -d '/+=' | head -c 32 > "$ADMIN_FILE"
+  chmod 600 "$ADMIN_FILE"
+fi
+ADMIN_PLAIN="$(cat "$ADMIN_FILE")"
+ADMIN_HASH="$(python3 -c "from passlib.context import CryptContext; import sys; print(CryptContext(schemes=['pbkdf2_sha512']).hash(sys.argv[1]))" "$ADMIN_PLAIN")"
+if ! sudo -u postgres psql -d "$DB_NAME" -v hash="$ADMIN_HASH" -c "UPDATE res_users SET password = :'hash' WHERE login = 'admin';" >/dev/null; then
+  stop_odoo
+  echo "Could not replace the default admin password. Odoo is left stopped."
+  exit 1
+fi
+if sudo -u postgres psql -d "$DB_NAME" -tAc "SELECT password FROM res_users WHERE login='admin'" | grep -q .; then
+  :
+else
+  stop_odoo
+  echo "The admin password hash was not stored. Odoo is left stopped."
   exit 1
 fi
 start_odoo
 echo "catering_ops installed on ${DB_NAME}. Log: ${LOG}"
+echo "The default admin password was replaced. The new password is only in ${ADMIN_FILE} on this server."
