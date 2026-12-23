@@ -58,19 +58,70 @@ else
 fi
 
 stop_odoo
-sudo -u postgres psql -c "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = '${DB_NAME}' AND pid <> pg_backend_pid();" >/dev/null || true
-sudo -u postgres dropdb --if-exists "$DB_NAME"
-sudo -u postgres createdb -O odoo "$DB_NAME"
+
+TMP_DB="${DB_NAME}_import"
+filestore="${DATA_DIR}/filestore/${DB_NAME}"
+filestore_incoming="${DATA_DIR}/filestore/${DB_NAME}.incoming"
+filestore_previous="${DATA_DIR}/filestore/${DB_NAME}.previous"
+
+drop_temp_restore() {
+  sudo -u postgres psql -c "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = '${TMP_DB}' AND pid <> pg_backend_pid();" >/dev/null || true
+  sudo -u postgres dropdb --if-exists "$TMP_DB"
+  rm -rf "$filestore_incoming"
+}
+
+# Restore into a temporary database first. The live CateringOps database is
+# replaced only after pg_restore and the filestore extract both succeed.
+drop_temp_restore
+sudo -u postgres createdb -O odoo "$TMP_DB"
 # --no-owner skips restored ownership so a missing Windows role does not fail the restore.
-if ! sudo -u postgres pg_restore --no-owner --role=odoo --dbname="$DB_NAME" < "$SRC/database.dump"; then
-  echo "pg_restore failed. The database was not imported. Odoo is left stopped."
+if ! sudo -u postgres pg_restore --no-owner --role=odoo --dbname="$TMP_DB" < "$SRC/database.dump"; then
+  drop_temp_restore
+  echo "pg_restore failed. The import stopped. The existing ${DB_NAME} database and filestore were left in place. Odoo is left stopped."
   exit 1
 fi
 
-filestore="${DATA_DIR}/filestore/${DB_NAME}"
-rm -rf "$filestore"
-mkdir -p "$filestore"
-tar -C "$filestore" -xzf "$SRC/filestore.tar.gz"
+rm -rf "$filestore_incoming"
+mkdir -p "$filestore_incoming"
+if ! tar -C "$filestore_incoming" -xzf "$SRC/filestore.tar.gz"; then
+  drop_temp_restore
+  echo "Filestore extract failed. The import stopped. The existing ${DB_NAME} database and filestore were left in place. Odoo is left stopped."
+  exit 1
+fi
+chown -R odoo:odoo "$filestore_incoming"
+if [[ "$(stat -c '%U:%G' "$filestore_incoming")" != "odoo:odoo" ]]; then
+  drop_temp_restore
+  echo "Filestore is not owned by odoo. The existing ${DB_NAME} database and filestore were left in place. Odoo is left stopped."
+  exit 1
+fi
+if find "$filestore_incoming" \( ! -user odoo -o ! -group odoo \) | grep -q .; then
+  drop_temp_restore
+  echo "A filestore file is not owned by odoo. The existing ${DB_NAME} database and filestore were left in place. Odoo is left stopped."
+  exit 1
+fi
+
+OLD_DB="${DB_NAME}_previous"
+sudo -u postgres psql -c "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname IN ('${DB_NAME}', '${TMP_DB}', '${OLD_DB}') AND pid <> pg_backend_pid();" >/dev/null || true
+sudo -u postgres dropdb --if-exists "$OLD_DB"
+if sudo -u postgres psql -tAc "SELECT 1 FROM pg_database WHERE datname='${DB_NAME}'" | grep -q 1; then
+  sudo -u postgres psql -c "ALTER DATABASE \"${DB_NAME}\" RENAME TO \"${OLD_DB}\";"
+fi
+if ! sudo -u postgres psql -c "ALTER DATABASE \"${TMP_DB}\" RENAME TO \"${DB_NAME}\";"; then
+  if sudo -u postgres psql -tAc "SELECT 1 FROM pg_database WHERE datname='${OLD_DB}'" | grep -q 1; then
+    sudo -u postgres psql -c "ALTER DATABASE \"${OLD_DB}\" RENAME TO \"${DB_NAME}\";" || true
+  fi
+  drop_temp_restore
+  echo "Could not put the restored database in place. The previous ${DB_NAME} database was kept if it was still present. Odoo is left stopped."
+  exit 1
+fi
+sudo -u postgres dropdb --if-exists "$OLD_DB"
+
+rm -rf "$filestore_previous"
+if [[ -d "$filestore" ]]; then
+  mv "$filestore" "$filestore_previous"
+fi
+mv "$filestore_incoming" "$filestore"
+rm -rf "$filestore_previous"
 chown -R odoo:odoo "${DATA_DIR}/filestore"
 if [[ "$(stat -c '%U:%G' "$filestore")" != "odoo:odoo" ]]; then
   echo "Filestore is not owned by odoo. Odoo is left stopped."
