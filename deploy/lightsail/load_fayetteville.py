@@ -54,6 +54,7 @@ if not arkansas:
 partner = fay.partner_id
 company_vals = {
     "street": "4201 N Shiloh Dr",
+    "street2": "Suite 1380",
     "city": "Fayetteville",
     "state_id": arkansas.id,
     "zip": "72703",
@@ -62,7 +63,7 @@ company_vals = {
     "email": False,
 }
 print("Company details to set on Fayetteville:")
-print("  street=4201 N Shiloh Dr city=Fayetteville state=Arkansas zip=72703 country=United States phone=(479) 442-4700 email blank")
+print("  street=4201 N Shiloh Dr street2=Suite 1380 city=Fayetteville state=Arkansas zip=72703 country=United States phone=(479) 442-4700 email blank")
 if fay.name != COMPANY_NAME:
     print("  company name is already %s and will be left as it is." % fay.name)
 else:

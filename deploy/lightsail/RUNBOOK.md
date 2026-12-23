@@ -190,7 +190,7 @@ If the preview looks right, apply it:
 sudo bash /opt/cateringproject/deploy/lightsail/load_fayetteville.sh --apply
 ```
 
-A second run updates the same Fayetteville records. It does not create duplicates, and it does not overwrite a price that was changed online unless you also pass `--force-prices`. Prices still waiting on the owner are listed and skipped. Little Rock records are left alone.
+A second run updates the same Fayetteville records. It does not create duplicates, and it does not overwrite a price that was changed online unless you also pass `--force-prices`. Little Rock records are left alone.
 
 Open `https://catering.example.com` and log in. Open one old quotation and confirm the Food Sheet still computes.
 

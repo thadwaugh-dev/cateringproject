@@ -31,6 +31,6 @@ FAY-WATER,Bottled Water,1.99,1
 FAY-HOTSAUCE,Bottle of Hot Sauce,5.99,1
 FAY-DRESSING,Bottle of Greek Dressing,5.99,1
 FAY-DELIVERY,Delivery Fee,25.00,1
-FAY-HUMMUS-ADDON,Hummus add-on per guest,,0
-FAY-PREMIUM-MEAT,Premium meat extra charge per guest,,0
-FAY-INDIV-PACK,Individual packaging extra charge per guest,,0
+FAY-HUMMUS-ADDON,Hummus add-on per guest,1.49,1
+FAY-PREMIUM-MEAT,Premium meat extra charge per guest,2.49,1
+FAY-INDIV-PACK,Individual packaging extra charge per guest,0.50,1
