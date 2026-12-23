@@ -1,0 +1,36 @@
+default_code,name,price,enabled
+FAY-BUFFET,Little Greek Buffet,13.99,1
+FAY-BYOP,Build Your Own Pita Bar,11.99,1
+FAY-GREEK-CG,Greek Salad with Chicken or Gyro,11.99,1
+FAY-SPINACH-SM,Spinach Pie Platter small (16 pc),25.00,1
+FAY-SPINACH-LG,Spinach Pie Platter large (32 pc),50.00,1
+FAY-VEG-SM,Vegetable & Dip Platter small,30.00,1
+FAY-VEG-LG,Vegetable & Dip Platter large,45.00,1
+FAY-DOLMA-SM,Dolmades small (10 pc),25.00,1
+FAY-DOLMA-LG,Dolmades large (20 pc),50.00,1
+FAY-RICE-SM,Greek Rice small,30.00,1
+FAY-RICE-LG,Greek Rice large,50.00,1
+FAY-PITA-SM,Pita with Dip small,25.00,1
+FAY-PITA-LG,Pita with Dip large,40.00,1
+FAY-SIGSAL-SM,Signature Greek Salad small (half pan),30.00,1
+FAY-SIGSAL-LG,Signature Greek Salad large (full pan),60.00,1
+FAY-HUMMUS-LB,Hummus per lb,9.99,1
+FAY-TZATZIKI-LB,Tzatziki per lb,9.99,1
+FAY-GYRO-LB,Gyro Meat per lb,14.99,1
+FAY-POTATO-LB,Potato Salad per lb,8.49,1
+FAY-SOUP-QT,Chicken Lemon-Rice Soup per quart,8.99,1
+FAY-DOLMA-EA,Dolmades each,2.49,1
+FAY-SPINACH-EA,Spinach Pie full size each,6.49,1
+FAY-BAKLAVA,Baklava full per guest,3.49,1
+FAY-BAKLAVA-MINI,Baklava mini per guest,1.99,1
+FAY-TRIANGLES,Assorted Dessert Triangles per guest,2.99,1
+FAY-COOKIE,Chocolate Chip Cookie each,1.25,1
+FAY-TEA-SWEET,Iced Tea sweet per gallon,10.00,1
+FAY-TEA-UNSWEET,Iced Tea unsweet per gallon,10.00,1
+FAY-WATER,Bottled Water,1.99,1
+FAY-HOTSAUCE,Bottle of Hot Sauce,5.99,1
+FAY-DRESSING,Bottle of Greek Dressing,5.99,1
+FAY-DELIVERY,Delivery Fee,25.00,1
+FAY-HUMMUS-ADDON,Hummus add-on per guest,,0
+FAY-PREMIUM-MEAT,Premium meat extra charge per guest,,0
+FAY-INDIV-PACK,Individual packaging extra charge per guest,,0

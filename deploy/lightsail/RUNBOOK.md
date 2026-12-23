@@ -178,6 +178,20 @@ sudo bash /opt/cateringproject/deploy/lightsail/clear_test_cards.sh
 
 You should see saved card rows after: 0.
 
+Then preview the Fayetteville company details, sales tax, and products. The preview changes nothing:
+
+```bash
+sudo bash /opt/cateringproject/deploy/lightsail/load_fayetteville.sh
+```
+
+If the preview looks right, apply it:
+
+```bash
+sudo bash /opt/cateringproject/deploy/lightsail/load_fayetteville.sh --apply
+```
+
+A second run updates the same Fayetteville records. It does not create duplicates, and it does not overwrite a price that was changed online unless you also pass `--force-prices`. Prices still waiting on the owner are listed and skipped. Little Rock records are left alone.
+
 Open `https://catering.example.com` and log in. Open one old quotation and confirm the Food Sheet still computes.
 
 **Cutover.** After that check, the Windows Odoo is not used for real orders. Do not Charge or save new orders there. New orders happen only on the https site. The PC’s job after cutover is to download the nightly server backup.
