@@ -24,7 +24,8 @@ dest="${BACKUP_ROOT}/${DB_NAME}-${stamp}"
 mkdir -p "$dest"
 
 log "Backup started for ${DB_NAME}."
-if ! sudo -u postgres pg_dump --format=custom --file="${dest}/database.dump" "$DB_NAME"; then
+# postgres writes the dump to stdout. This script, running as root, writes the file.
+if ! sudo -u postgres pg_dump --format=custom "$DB_NAME" > "${dest}/database.dump"; then
   rm -rf "$dest"
   fail "pg_dump failed"
 fi
