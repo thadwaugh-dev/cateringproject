@@ -113,3 +113,28 @@ class CateringPackageRule(models.Model):
         if retired:
             retired.write({"active": False})
         return True
+
+    @api.model
+    def deactivate_legacy_opt_in_rules(self):
+        """Turn off old cookie, tea, and dessert-plate rules when those rows exist.
+
+        A fresh install never created these xml ids, so a missing record is
+        skipped. An upgraded database still has them, and they must stay
+        inactive. Quantity and every other field are left unchanged.
+        """
+        xmlids = (
+            "rule_buffet_cookie",
+            "rule_buffet_sweet_tea",
+            "rule_buffet_dessert_plate",
+            "rule_byop_cookie",
+            "rule_byop_sweet_tea",
+            "rule_byop_dessert_plate",
+            "rule_greek_salad_cookie",
+            "rule_greek_salad_sweet_tea",
+            "rule_greek_salad_dessert_plate",
+        )
+        for xmlid in xmlids:
+            rule = self.env.ref("catering_ops.%s" % xmlid, raise_if_not_found=False)
+            if rule and rule.active:
+                rule.active = False
+        return True

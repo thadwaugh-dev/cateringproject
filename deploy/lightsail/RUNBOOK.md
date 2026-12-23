@@ -91,6 +91,14 @@ This takes several minutes. It installs PostgreSQL, Odoo 18 Community from the o
 
 You should see `Setup finished.` and `https://catering.example.com`.
 
+The real server does not install a blank database. After setup, restore the workbench copy in step 9. A fresh install of `catering_ops` is only for a scratch test. If you ever need one:
+
+```bash
+sudo bash /opt/cateringproject/deploy/lightsail/install_module.sh
+```
+
+That command stops Odoo, installs the module with no demo data, and starts Odoo again.
+
 The master password is only in `/root/cateringops-master-password` on the server. Do not paste it into chat.
 
 ## 8. Stripe key — Thad only

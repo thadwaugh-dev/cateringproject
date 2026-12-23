@@ -1,12 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <odoo>
-    <record id="rule_buffet_cookie" model="catering.package.rule"><field name="active">False</field></record>
-    <record id="rule_buffet_sweet_tea" model="catering.package.rule"><field name="active">False</field></record>
-    <record id="rule_buffet_dessert_plate" model="catering.package.rule"><field name="active">False</field></record>
-    <record id="rule_byop_cookie" model="catering.package.rule"><field name="active">False</field></record>
-    <record id="rule_byop_sweet_tea" model="catering.package.rule"><field name="active">False</field></record>
-    <record id="rule_byop_dessert_plate" model="catering.package.rule"><field name="active">False</field></record>
-    <record id="rule_greek_salad_cookie" model="catering.package.rule"><field name="active">False</field></record>
-    <record id="rule_greek_salad_sweet_tea" model="catering.package.rule"><field name="active">False</field></record>
-    <record id="rule_greek_salad_dessert_plate" model="catering.package.rule"><field name="active">False</field></record>
+    <!-- Not noupdate. Runs on install and every Upgrade.
+         Missing xml ids are skipped so a fresh install does not fail.
+         Existing cookie, tea, and dessert-plate rules are set inactive.
+         No quantity is written. -->
+    <function model="catering.package.rule" name="deactivate_legacy_opt_in_rules"/>
 </odoo>
