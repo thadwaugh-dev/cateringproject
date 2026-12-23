@@ -1,7 +1,7 @@
 {
     "name": "Catering Ops",
     "summary": "Kitchen sheets, customer and venue lookup, and Stripe charges for Little Greek catering",
-    "version": "18.0.1.9.0",
+    "version": "18.0.1.10.0",
     "category": "Sales",
     "author": "Little Greek",
     "license": "LGPL-3",
@@ -16,6 +16,8 @@
         "views/venue_views.xml",
         "views/res_partner_views.xml",
         "views/sale_order_views.xml",
+        "report/prep_sheet_report.xml",
+        "report/prep_sheet_templates.xml",
         "data/mail_template_receipt.xml",
         "data/initial_rules.xml",
         "data/kitchen_display.xml",

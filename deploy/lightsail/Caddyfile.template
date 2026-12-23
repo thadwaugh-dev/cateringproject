@@ -1,0 +1,13 @@
+# DOMAIN is replaced by setup.sh. HTTP is redirected to HTTPS by Caddy.
+DOMAIN_PLACEHOLDER {
+	TLS_PLACEHOLDER
+	encode gzip
+
+	@database path /web/database /web/database/*
+	respond @database 404
+
+	@bus path /websocket /websocket/* /longpolling /longpolling/*
+	reverse_proxy @bus 127.0.0.1:8072
+
+	reverse_proxy 127.0.0.1:8069
+}
