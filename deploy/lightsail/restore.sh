@@ -27,7 +27,7 @@ echo "Recreating database ${DB_NAME}."
 sudo -u postgres psql -c "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = '${DB_NAME}' AND pid <> pg_backend_pid();" >/dev/null
 sudo -u postgres dropdb --if-exists "$DB_NAME"
 sudo -u postgres createdb -O odoo "$DB_NAME"
-sudo -u postgres pg_restore --no-owner --role=odoo --dbname="$DB_NAME" "$SRC/database.dump"
+sudo -u postgres pg_restore --no-owner --role=odoo --dbname="$DB_NAME" < "$SRC/database.dump"
 
 filestore="${DATA_DIR}/filestore/${DB_NAME}"
 rm -rf "$filestore"

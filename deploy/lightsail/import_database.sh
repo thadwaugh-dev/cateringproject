@@ -46,7 +46,7 @@ fi
 sudo -u postgres psql -c "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = '${DB_NAME}' AND pid <> pg_backend_pid();" >/dev/null || true
 sudo -u postgres dropdb --if-exists "$DB_NAME"
 sudo -u postgres createdb -O odoo "$DB_NAME"
-if ! sudo -u postgres pg_restore --no-owner --role=odoo --dbname="$DB_NAME" "$SRC/database.dump"; then
+if ! sudo -u postgres pg_restore --no-owner --role=odoo --dbname="$DB_NAME" < "$SRC/database.dump"; then
   echo "pg_restore reported errors. Read them before continuing. Role warnings can be normal with --no-owner."
 fi
 
