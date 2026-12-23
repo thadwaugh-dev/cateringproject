@@ -27,7 +27,9 @@ if [[ -d /run/systemd/system ]]; then
 else
   service odoo stop || true
 fi
-if ! sudo -u odoo odoo -c "$CONF" -d "$DB_NAME" -u catering_ops --stop-after-init; then
+# workers=0 keeps this a one-shot process. The service config uses workers=2,
+# and that prefork mode does not exit on --stop-after-init.
+if ! sudo -u odoo odoo -c "$CONF" -d "$DB_NAME" -u catering_ops --workers=0 --stop-after-init; then
   if [[ -d /run/systemd/system ]]; then
     systemctl start odoo || true
   else
