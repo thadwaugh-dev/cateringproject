@@ -89,6 +89,8 @@ sudo bash /tmp/cateringproject/deploy/lightsail/setup.sh --domain catering.examp
 
 This takes several minutes. It installs PostgreSQL, Odoo 18 Community from the official nightly package, wkhtmltopdf 0.12.6 with patched Qt, Caddy, swap, and the backup timer. Running it again is safe. It keeps a Stripe key you already typed.
 
+`--skip-firewall` is for a test machine only. It leaves the Ubuntu firewall off. Do not use it on the real server.
+
 You should see `Setup finished.` and `https://catering.example.com`.
 
 The real server does not install a blank database. After setup, restore the workbench copy in step 9. A fresh install of `catering_ops` is only for a scratch test. If you ever need one:

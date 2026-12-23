@@ -4,10 +4,12 @@
 #
 #   sudo bash setup.sh --domain catering.example.com
 #   sudo bash setup.sh --domain catering.test --internal-tls
+#   sudo bash setup.sh --domain catering.test --internal-tls --skip-firewall
 set -euo pipefail
 
 DOMAIN=""
 INTERNAL_TLS=0
+SKIP_FIREWALL=0
 BRANCH="${BRANCH:-cursor/customer-venue-crm-e690}"
 REPO_URL="${REPO_URL:-https://github.com/thadwaugh-dev/cateringproject.git}"
 REPO_DIR="/opt/cateringproject"
@@ -17,6 +19,7 @@ while [[ $# -gt 0 ]]; do
   case "$1" in
     --domain) DOMAIN="${2:-}"; shift 2 ;;
     --internal-tls) INTERNAL_TLS=1; shift ;;
+    --skip-firewall) SKIP_FIREWALL=1; shift ;;
     --branch) BRANCH="${2:-}"; shift 2 ;;
     --repo) REPO_URL="${2:-}"; shift 2 ;;
     --local-repo) LOCAL_REPO="${2:-}"; shift 2 ;;
@@ -243,18 +246,22 @@ else
   echo "No ubuntu authorized_keys file found. SSH password setting was left unchanged."
 fi
 
-# Allow SSH before the firewall is turned on, so this session is not locked out.
-ufw default deny incoming
-ufw default allow outgoing
-ufw allow 22/tcp
-ufw allow 80/tcp
-ufw allow 443/tcp
-if ! ufw --force enable; then
-  if have_systemd; then
-    echo "The Ubuntu firewall did not start. SSH was allowed first, but setup stopped."
-    exit 1
+if [[ "$SKIP_FIREWALL" -eq 1 ]]; then
+  echo "The Ubuntu firewall was NOT turned on. --skip-firewall is for test machines only."
+else
+  # Allow SSH before the firewall is turned on, so this session is not locked out.
+  ufw default deny incoming
+  ufw default allow outgoing
+  ufw allow 22/tcp
+  ufw allow 80/tcp
+  ufw allow 443/tcp
+  if ! ufw --force enable; then
+    if have_systemd; then
+      echo "The Ubuntu firewall did not start. SSH was allowed first, but setup stopped."
+      exit 1
+    fi
+    echo "ufw could not start in this environment. Lightsail firewall rules are still required on the real server."
   fi
-  echo "ufw could not start in this environment. Lightsail firewall rules are still required on the real server."
 fi
 
 start_service odoo
