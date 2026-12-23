@@ -54,7 +54,10 @@ if [[ ! -f "$ADMIN_FILE" ]]; then
 fi
 ADMIN_PLAIN="$(cat "$ADMIN_FILE")"
 ADMIN_HASH="$(python3 -c "from passlib.context import CryptContext; import sys; print(CryptContext(schemes=['pbkdf2_sha512']).hash(sys.argv[1]))" "$ADMIN_PLAIN")"
-if ! sudo -u postgres psql -d "$DB_NAME" -v hash="$ADMIN_HASH" -c "UPDATE res_users SET password = :'hash' WHERE login = 'admin';" >/dev/null; then
+if ! sudo -u postgres psql -d "$DB_NAME" -v hash="$ADMIN_HASH" >/dev/null <<'SQL'
+UPDATE res_users SET password = :'hash' WHERE login = 'admin';
+SQL
+then
   stop_odoo
   echo "Could not replace the default admin password. Odoo is left stopped."
   exit 1
