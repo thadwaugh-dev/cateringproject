@@ -4,10 +4,12 @@ import { Many2OneField, many2OneField } from "@web/views/fields/many2one/many2on
 import { registry } from "@web/core/registry";
 
 export class CateringMenuMany2OneField extends Many2OneField {
-    static defaultProps = {
-        ...Many2OneField.defaultProps,
-        searchLimit: 80,
-    };
+    get Many2XAutocompleteProps() {
+        return {
+            ...super.Many2XAutocompleteProps,
+            searchLimit: 80,
+        };
+    }
 }
 
 export const cateringMenuMany2OneField = {

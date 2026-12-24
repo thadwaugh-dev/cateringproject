@@ -111,8 +111,6 @@ class CateringOrderMain(models.Model):
             product = row.order_id._catering_product_for_package(row.package_type_id)
             menu = product.lst_price if product else 0.0
             row.price_manual = bool(product) and abs((row.price_unit or 0.0) - menu) > 0.0001
-            if (row.price_unit or 0.0) == 0.0:
-                row.price_manual = True
 
     def action_use_menu_price(self):
         for row in self:
@@ -125,7 +123,7 @@ class CateringOrderMain(models.Model):
     @api.model_create_multi
     def create(self, vals_list):
         for vals in vals_list:
-            if vals.get("package_type_id") and "price_unit" not in vals:
+            if vals.get("package_type_id") and not vals.get("price_unit") and not vals.get("price_manual"):
                 order = self.env["sale.order"].browse(vals.get("order_id"))
                 package = self.env["catering.package.type"].browse(vals["package_type_id"])
                 product = order._catering_product_for_package(package) if order else False

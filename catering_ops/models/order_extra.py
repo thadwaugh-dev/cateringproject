@@ -88,8 +88,6 @@ class CateringOrderExtra(models.Model):
             extra.price_manual = abs(
                 (extra.price_unit or 0.0) - (extra.product_id.lst_price or 0.0)
             ) > 0.0001
-            if (extra.price_unit or 0.0) == 0.0:
-                extra.price_manual = True
 
     def action_use_menu_price(self):
         for extra in self:
@@ -114,8 +112,6 @@ class CateringOrderExtra(models.Model):
                     "uom_name",
                     product.catering_kitchen_unit or product.uom_id.name or "",
                 )
-                if "price_unit" in vals and not vals.get("price_unit") and "price_manual" not in vals:
-                    vals["price_manual"] = True
                 vals.setdefault("sheet_code", product.catering_sheet_code or False)
                 vals.setdefault("quantity", 1.0)
                 if "price_unit" not in vals:

@@ -1,12 +1,11 @@
-.o_field_catering_menu_many2one .o-autocomplete--dropdown-menu,
-.o_field_widget.o_field_catering_menu_many2one .dropdown-menu {
+/* Scoped to the extras menu field. The open list is rendered in a portal,
+   so the width rule also targets autocomplete menus that contain a price. */
+.o_field_catering_menu_many2one {
+    min-width: 16rem;
+}
+
+.o_field_catering_menu_many2one .o-autocomplete--dropdown-menu {
     max-height: 70vh;
     overflow-y: auto;
     min-width: 28rem;
-    max-width: 42rem;
-}
-
-.o_field_catering_menu_many2one .o-autocomplete--dropdown-item,
-.o_field_catering_menu_many2one .dropdown-item {
-    white-space: normal;
 }
