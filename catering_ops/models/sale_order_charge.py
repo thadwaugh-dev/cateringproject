@@ -174,10 +174,14 @@ class SaleOrderCharge(models.Model):
 
     def _catering_check_can_charge(self):
         self.ensure_one()
-        if not self.catering_package_type_id:
-            raise UserError("Set a Package on the Catering tab before charging.")
+        if not self._catering_is_catering_order():
+            raise UserError(
+                "Add a main option or an extra on the Catering tab before charging."
+            )
         if not self.partner_id:
             raise UserError("Set a customer before charging.")
+        if not self.catering_venue_id:
+            raise UserError("Set a venue before charging.")
         if self.catering_paid or self._catering_paid_payment():
             raise UserError("This order is already paid. It was not charged again.")
 

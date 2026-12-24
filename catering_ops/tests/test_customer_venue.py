@@ -64,9 +64,17 @@ class TestCateringCustomerVenue(TransactionCase):
         vals = {"partner_id": partner.id}
         if venue:
             vals["catering_venue_id"] = venue.id
+        order = self.env["sale.order"].create(vals)
         if package:
-            vals["catering_package_type_id"] = package.id
-        return self.env["sale.order"].create(vals)
+            self.env["catering.order.main"].create(
+                {
+                    "order_id": order.id,
+                    "package_type_id": package.id,
+                    "guest_count": 1,
+                    "chicken_count": 1,
+                }
+            )
+        return order
 
     def test_rep_sees_both_orders_and_clinic_a_sees_only_order_1(self):
         order1 = self._order(self.rep, self.clinic_a, self.package)
@@ -108,10 +116,13 @@ class TestCateringCustomerVenue(TransactionCase):
         with self.assertRaises(ValidationError):
             self._order(self.rep, venue=None, package=self.package)
 
-        plain.write(
+        plain.write({"catering_venue_id": self.clinic_a.id})
+        self.env["catering.order.main"].create(
             {
-                "catering_package_type_id": self.package.id,
-                "catering_venue_id": self.clinic_a.id,
+                "order_id": plain.id,
+                "package_type_id": self.package.id,
+                "guest_count": 1,
+                "chicken_count": 1,
             }
         )
         self.assertEqual(plain.catering_venue_id, self.clinic_a)
@@ -119,12 +130,8 @@ class TestCateringCustomerVenue(TransactionCase):
         with self.assertRaises(ValidationError):
             plain.write({"catering_venue_id": False})
 
-        plain.write(
-            {
-                "catering_package_type_id": False,
-                "catering_venue_id": False,
-            }
-        )
+        plain.catering_main_ids.unlink()
+        plain.write({"catering_venue_id": False})
         self.assertFalse(plain.catering_venue_id)
 
     def test_venue_search_matches_contact_city_and_phone(self):
@@ -183,7 +190,7 @@ class TestCateringCustomerVenue(TransactionCase):
             self.assertIn("partner_id", view_arch)
             self.assertIn("catering_venue_id", view_arch)
         self.assertIn("group_catering_venue", order_search)
-        self.assertIn('required="catering_package_type_id"', order_form)
+        self.assertIn('required="catering_is_order"', order_form)
 
         venue_search = arch("catering.venue", "catering_ops.view_catering_venue_search", "search")
         for token in (

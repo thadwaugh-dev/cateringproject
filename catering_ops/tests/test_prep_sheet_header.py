@@ -37,15 +37,21 @@ class TestPrepSheetHeader(TransactionCase):
     def _order(self, venue=None, when=None):
         vals = {
             "partner_id": self.partner.id,
-            "catering_package_type_id": self.package.id,
-            "catering_guest_count": 1,
-            "catering_chicken_count": 1,
         }
         if venue:
             vals["catering_venue_id"] = venue.id
         if when:
             vals["commitment_date"] = when
-        return self.env["sale.order"].create(vals)
+        order = self.env["sale.order"].create(vals)
+        self.env["catering.order.main"].create(
+            {
+                "order_id": order.id,
+                "package_type_id": self.package.id,
+                "guest_count": 1,
+                "chicken_count": 1,
+            }
+        )
+        return order
 
     def test_driver_header_uses_venue_address_not_client_address(self):
         order = self._order(self.venue)

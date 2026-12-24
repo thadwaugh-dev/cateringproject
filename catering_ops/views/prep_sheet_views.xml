@@ -24,6 +24,7 @@
                             <field name="sheet_type"/>
                             <field name="order_id"/>
                             <field name="guest_count"/>
+                            <field name="header_mains"/>
                             <field name="header_order_number"/>
                         </group>
                         <group>

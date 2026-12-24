@@ -10,6 +10,9 @@
                             Order <span t-out="doc.header_order_number or ''"/>
                             · Guests <span t-out="doc.guest_count"/>
                         </p>
+                        <p t-if="doc.header_mains">
+                            <span t-out="doc.header_mains"/>
+                        </p>
                         <p t-if="doc.sheet_type == 'food'">
                             Event <span t-out="doc.header_event_date or ''"/>
                         </p>

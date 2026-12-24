@@ -21,6 +21,42 @@ if len(fay_recs) != 1:
 fay = fay_recs[0]
 little_rock = Company.search([("name", "=", LITTLE_ROCK_NAME)], limit=1)
 
+def _catering_role_vals(default_code):
+    """Map FAY- codes to catering roles. Runtime pricing uses these fields."""
+    roles = {
+        "FAY-BUFFET": ("main", "buffet", False),
+        "FAY-BYOP": ("main", "byop", False),
+        "FAY-GREEK-CG": ("main", "greek_salad", False),
+        "FAY-BAKLAVA": ("dessert", False, "baklava"),
+        "FAY-BAKLAVA-MINI": ("dessert", False, "mini_baklava"),
+        "FAY-TRIANGLES": ("dessert", False, "dessert_triangle"),
+        "FAY-COOKIE": ("dessert", False, "cookie"),
+        "FAY-TEA-SWEET": ("tea_sweet", False, "sweet_tea"),
+        "FAY-TEA-UNSWEET": ("tea_unsweet", False, "unsweet_tea"),
+        "FAY-DELIVERY": ("delivery", False, False),
+        "FAY-HUMMUS-ADDON": ("hummus_addon", False, False),
+        "FAY-PREMIUM-MEAT": ("premium_meat", False, False),
+        "FAY-INDIV-PACK": ("packaging", False, False),
+    }
+    spec = roles.get(default_code)
+    if not spec:
+        return {
+            "catering_role": "extra",
+            "catering_package_type_id": False,
+            "catering_sheet_code": False,
+        }
+    role, package_code, sheet_code = spec
+    package_id = False
+    if package_code:
+        package = env["catering.package.type"].search([("code", "=", package_code)], limit=1)
+        package_id = package.id if package else False
+    return {
+        "catering_role": role,
+        "catering_package_type_id": package_id,
+        "catering_sheet_code": sheet_code or False,
+    }
+
+
 print("Mode: %s" % ("apply" if APPLY else "preview"))
 print("Fayetteville company id: %s" % fay.id)
 if little_rock:
@@ -193,6 +229,7 @@ for row in rows:
         "taxes_id": [(6, 0, [tax.id])],
         "invoice_policy": "order",
     }
+    vals.update(_catering_role_vals(row["default_code"]))
     if not product:
         vals["list_price"] = row["price"]
         Product.create(vals)

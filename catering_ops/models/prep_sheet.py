@@ -25,6 +25,7 @@ class CateringPrepSheet(models.Model):
     header_deliver_to = fields.Text()
     header_event_date = fields.Char()
     header_ready_time = fields.Char()
+    header_mains = fields.Char(string="Mains")
     line_ids = fields.One2many(
         "catering.prep.sheet.line", "sheet_id", string="Lines"
     )

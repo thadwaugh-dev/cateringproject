@@ -64,8 +64,14 @@ class TestStripeCharge(TransactionCase):
                 "partner_id": partner.id,
                 "company_id": company.id,
                 "catering_venue_id": venue.id,
-                "catering_package_type_id": package.id,
-                "catering_guest_count": 4,
+            }
+        )
+        self.env["catering.order.main"].create(
+            {
+                "order_id": order.id,
+                "package_type_id": package.id,
+                "guest_count": 4,
+                "chicken_count": 4,
             }
         )
         self.env["sale.order.line"].create(

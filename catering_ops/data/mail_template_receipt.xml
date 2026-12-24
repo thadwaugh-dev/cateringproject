@@ -14,7 +14,7 @@
     <p>Receipt</p>
     <p>Order: <t t-out="object.name or ''"/></p>
     <p>Date: <t t-out="object._catering_receipt_when()"/></p>
-    <p>Package: <t t-out="object.catering_package_type_id.name or ''"/></p>
+    <p>Package: <t t-out="object.catering_mains_summary or object.catering_package_type_id.name or ''"/></p>
     <p>Guest count: <t t-out="object.catering_guest_count or 0"/></p>
     <p>Total: <t t-out="object._catering_receipt_total()"/></p>
     <p><t t-out="object._catering_receipt_payment()"/></p>

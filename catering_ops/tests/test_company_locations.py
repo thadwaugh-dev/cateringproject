@@ -69,7 +69,14 @@ class TestCompanyLocations(TransactionCase):
                 "partner_id": customer.id,
                 "company_id": main.id,
                 "catering_venue_id": clinic.id,
-                "catering_package_type_id": self.package.id,
+            }
+        )
+        self.env["catering.order.main"].create(
+            {
+                "order_id": order.id,
+                "package_type_id": self.package.id,
+                "guest_count": 1,
+                "chicken_count": 1,
             }
         )
 

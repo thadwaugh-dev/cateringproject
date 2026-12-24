@@ -18,3 +18,5 @@ access_catering_partner_card_user,catering.partner.card.user,model_catering_part
 access_catering_partner_card_manager,catering.partner.card.manager,model_catering_partner_card,sales_team.group_sale_manager,1,1,1,1
 access_catering_order_extra_user,catering.order.extra.user,model_catering_order_extra,sales_team.group_sale_salesman,1,1,1,1
 access_catering_order_extra_manager,catering.order.extra.manager,model_catering_order_extra,sales_team.group_sale_manager,1,1,1,1
+access_catering_order_main_user,catering.order.main.user,model_catering_order_main,sales_team.group_sale_salesman,1,1,1,1
+access_catering_order_main_manager,catering.order.main.manager,model_catering_order_main,sales_team.group_sale_manager,1,1,1,1

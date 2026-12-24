@@ -607,6 +607,63 @@ def build_service_lines(lines, sweet_tea_qty=0.0, unsweet_tea_qty=0.0, needs_ice
     return out
 
 
+def combine_prep_lines(row_lines):
+    """Add quantities for the same item_code. Different items stay separate.
+
+    Cut pita is already split on each main row. Combining grilled with grilled
+    is the same as splitting the combined cut-pita total, because pita style
+    is an order-level choice.
+    """
+    combined = []
+    by_code = {}
+    for lines in row_lines or []:
+        for line in lines or []:
+            code = line.get("item_code") or ""
+            if code and code in by_code:
+                dest = by_code[code]
+                dest["quantity"] = float(dest.get("quantity") or 0.0) + float(
+                    line.get("quantity") or 0.0
+                )
+                dest["sequence"] = min(
+                    int(dest.get("sequence") or 0), int(line.get("sequence") or 0)
+                )
+                continue
+            row = dict(line)
+            combined.append(row)
+            if code:
+                by_code[code] = row
+    combined.sort(key=lambda row: int(row.get("sequence") or 0))
+    for index, row in enumerate(combined):
+        row["sequence"] = (index + 1) * 10
+        qty = float(row.get("quantity") or 0.0)
+        row["qty_display"] = _display_qty(qty)
+    return combined
+
+
+def paper_goods_lines(guest_count):
+    """Plates, napkins, and silverware from the order's total guests."""
+    guests = float(guest_count or 0.0)
+    if guests <= 0:
+        return []
+    lines = []
+    for seq, name, code in (
+        (120, "Plates", "plate"),
+        (130, "Napkins", "napkin"),
+        (140, "Plasticware", "plasticware"),
+    ):
+        lines.append(
+            {
+                "sequence": seq,
+                "name": name,
+                "item_code": code,
+                "quantity": guests,
+                "uom_name": "each",
+                "qty_display": _display_qty(guests),
+            }
+        )
+    return lines
+
+
 def append_order_extras(lines, extras):
     """Print order add-ons on the Food Sheet. Does not change any other line."""
     out = [dict(line) for line in lines]
@@ -614,8 +671,13 @@ def append_order_extras(lines, extras):
     for extra in extras or []:
         name = (extra.get("name") or "").strip()
         qty = float(extra.get("quantity") or 0.0)
-        if not name or qty <= 0:
+        kitchen_note = bool(extra.get("kitchen_note"))
+        if not name:
             continue
+        if qty <= 0 and not kitchen_note:
+            continue
+        if kitchen_note and qty <= 0:
+            qty = 1.0
         note = (extra.get("note") or "").strip()
         label = name if not note else "%s — %s" % (name, note)
         out.append(
@@ -628,7 +690,7 @@ def append_order_extras(lines, extras):
                 "sheet_type": "food",
                 "category": "addons",
                 "is_section": False,
-                "qty_display": _display_qty(qty),
+                "qty_display": "" if kitchen_note else _display_qty(qty),
             }
         )
         seq += 10
