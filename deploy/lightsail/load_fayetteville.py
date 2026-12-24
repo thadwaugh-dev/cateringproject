@@ -39,11 +39,44 @@ def _catering_role_vals(default_code):
         "FAY-INDIV-PACK": ("packaging", False, False),
     }
     spec = roles.get(default_code)
+    units = {
+        "FAY-SPINACH-SM": ("platter", 10),
+        "FAY-SPINACH-LG": ("platter", 11),
+        "FAY-VEG-SM": ("platter", 12),
+        "FAY-VEG-LG": ("platter", 13),
+        "FAY-DOLMA-SM": ("platter", 14),
+        "FAY-DOLMA-LG": ("platter", 15),
+        "FAY-RICE-SM": ("platter", 16),
+        "FAY-RICE-LG": ("platter", 17),
+        "FAY-PITA-SM": ("platter", 18),
+        "FAY-PITA-LG": ("platter", 19),
+        "FAY-SIGSAL-SM": ("platter", 20),
+        "FAY-SIGSAL-LG": ("platter", 21),
+        "FAY-DOLMA-EA": ("each", 22),
+        "FAY-SPINACH-EA": ("each", 23),
+        "FAY-HUMMUS-LB": ("lb", 30),
+        "FAY-TZATZIKI-LB": ("lb", 31),
+        "FAY-GYRO-LB": ("lb", 32),
+        "FAY-POTATO-LB": ("lb", 33),
+        "FAY-SOUP-QT": ("quart", 34),
+        "FAY-COOKIE": ("each", 40),
+        "FAY-BAKLAVA": ("each", 41),
+        "FAY-BAKLAVA-MINI": ("each", 42),
+        "FAY-TRIANGLES": ("each", 43),
+        "FAY-TEA-SWEET": ("gallon", 50),
+        "FAY-TEA-UNSWEET": ("gallon", 51),
+        "FAY-WATER": ("each", 52),
+        "FAY-HOTSAUCE": ("each", 60),
+        "FAY-DRESSING": ("each", 61),
+    }
+    kitchen = units.get(default_code)
     if not spec:
         return {
             "catering_role": "extra",
             "catering_package_type_id": False,
             "catering_sheet_code": False,
+            "catering_kitchen_unit": kitchen[0] if kitchen else False,
+            "catering_menu_sequence": kitchen[1] if kitchen else 100,
         }
     role, package_code, sheet_code = spec
     package_id = False
@@ -54,6 +87,8 @@ def _catering_role_vals(default_code):
         "catering_role": role,
         "catering_package_type_id": package_id,
         "catering_sheet_code": sheet_code or False,
+        "catering_kitchen_unit": kitchen[0] if kitchen else False,
+        "catering_menu_sequence": kitchen[1] if kitchen else 100,
     }
 
 

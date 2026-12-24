@@ -33,13 +33,11 @@
                     <div class="alert alert-warning" role="alert" invisible="not catering_price_notice">
                         <field name="catering_price_notice" readonly="1"/>
                     </div>
-                    <group string="Payment">
-                        <field name="catering_paid" readonly="1"/>
-                        <field name="catering_card_brand" readonly="1"/>
-                        <field name="catering_card_last4" readonly="1"/>
-                    </group>
-                    <div class="alert alert-danger" role="alert" invisible="not catering_payment_error">
-                        <field name="catering_payment_error" readonly="1"/>
+                    <div class="alert alert-warning" role="alert" invisible="not catering_kitchen_warning">
+                        <field name="catering_kitchen_warning" readonly="1"/>
+                    </div>
+                    <div class="alert alert-warning" role="alert" invisible="not catering_paid_warning">
+                        <field name="catering_paid_warning" readonly="1"/>
                     </div>
                     <separator string="Main options"/>
                     <field name="catering_main_ids">
@@ -81,7 +79,7 @@
                     <field name="catering_extra_ids" context="{'catering_menu_choice': True, 'display_default_code': False, 'default_is_kitchen_note': False}">
                         <list editable="bottom">
                             <field name="sequence" widget="handle"/>
-                            <field name="product_id" options="{'no_create': True, 'no_open': True}" width="280px"/>
+                            <field name="product_id" widget="catering_menu_many2one" options="{'no_create': True, 'no_open': True}" width="360px"/>
                             <field name="name" optional="hide"/>
                             <field name="quantity"/>
                             <field name="uom_name"/>
@@ -116,6 +114,14 @@
                         <button name="action_catering_use_menu_prices" type="object" string="Use menu prices" class="btn-secondary"/>
                         <field name="catering_price_sync" invisible="1"/>
                     </group>
+                    <group string="Payment">
+                        <field name="catering_paid" readonly="1"/>
+                        <field name="catering_card_brand" readonly="1"/>
+                        <field name="catering_card_last4" readonly="1"/>
+                    </group>
+                    <div class="alert alert-danger" role="alert" invisible="not catering_payment_error">
+                        <field name="catering_payment_error" readonly="1"/>
+                    </div>
                     <separator string="Card payments"/>
                     <field name="catering_payment_ids">
                         <list create="false" delete="false" edit="false">

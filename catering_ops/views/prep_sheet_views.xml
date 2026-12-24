@@ -25,6 +25,7 @@
                             <field name="order_id"/>
                             <field name="guest_count"/>
                             <field name="header_mains"/>
+                            <field name="header_warning" invisible="not header_warning"/>
                             <field name="header_order_number"/>
                         </group>
                         <group>

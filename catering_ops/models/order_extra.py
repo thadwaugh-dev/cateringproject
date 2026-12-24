@@ -72,7 +72,7 @@ class CateringOrderExtra(models.Model):
                 continue
             extra.is_kitchen_note = False
             extra.name = product.name
-            extra.uom_name = product.uom_id.name or ""
+            extra.uom_name = product.catering_kitchen_unit or product.uom_id.name or ""
             extra.sheet_code = product.catering_sheet_code or False
             if not extra.quantity:
                 extra.quantity = 1.0
@@ -88,6 +88,8 @@ class CateringOrderExtra(models.Model):
             extra.price_manual = abs(
                 (extra.price_unit or 0.0) - (extra.product_id.lst_price or 0.0)
             ) > 0.0001
+            if (extra.price_unit or 0.0) == 0.0:
+                extra.price_manual = True
 
     def action_use_menu_price(self):
         for extra in self:
@@ -108,7 +110,12 @@ class CateringOrderExtra(models.Model):
             )
             if product:
                 vals.setdefault("name", product.name)
-                vals.setdefault("uom_name", product.uom_id.name or "")
+                vals.setdefault(
+                    "uom_name",
+                    product.catering_kitchen_unit or product.uom_id.name or "",
+                )
+                if "price_unit" in vals and not vals.get("price_unit") and "price_manual" not in vals:
+                    vals["price_manual"] = True
                 vals.setdefault("sheet_code", product.catering_sheet_code or False)
                 vals.setdefault("quantity", 1.0)
                 if "price_unit" not in vals:
@@ -123,6 +130,13 @@ class CateringOrderExtra(models.Model):
         res = super().write(vals)
         if self.env.context.get("skip_catering_price_sync"):
             return res
+        if "price_unit" in vals:
+            lines = self.env["sale.order.line"].search(
+                [("catering_extra_id", "in", self.ids), ("catering_generated", "=", True)]
+            )
+            lines.with_context(skip_catering_price_sync=True).write(
+                {"catering_keep_price": False}
+            )
         if "product_id" in vals:
             for extra in self:
                 if extra.product_id and not extra.is_kitchen_note:

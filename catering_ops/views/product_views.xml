@@ -9,6 +9,8 @@
                 <field name="catering_role"/>
                 <field name="catering_package_type_id" invisible="catering_role != 'main'"/>
                 <field name="catering_sheet_code" invisible="catering_role not in ('dessert', 'tea_sweet', 'tea_unsweet')"/>
+                <field name="catering_kitchen_unit"/>
+                <field name="catering_menu_sequence"/>
             </xpath>
         </field>
     </record>

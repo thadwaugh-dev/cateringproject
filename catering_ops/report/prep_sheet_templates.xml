@@ -13,6 +13,9 @@
                         <p t-if="doc.header_mains">
                             <span t-out="doc.header_mains"/>
                         </p>
+                        <p t-if="doc.header_warning" style="font-weight:bold;">
+                            <span t-out="doc.header_warning"/>
+                        </p>
                         <p t-if="doc.sheet_type == 'food'">
                             Event <span t-out="doc.header_event_date or ''"/>
                         </p>

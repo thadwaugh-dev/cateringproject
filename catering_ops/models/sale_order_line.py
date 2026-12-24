@@ -76,6 +76,34 @@ class SaleOrderLine(models.Model):
                     line.catering_extra_id.with_context(
                         skip_catering_price_sync=True
                     ).write({"price_unit": line.price_unit, "price_manual": True})
+                elif line.catering_source == "delivery":
+                    line.order_id.with_context(skip_catering_price_sync=True).write(
+                        {
+                            "catering_delivery_unit_price": line.price_unit,
+                            "catering_delivery_price_manual": True,
+                        }
+                    )
+                elif line.catering_source == "hummus":
+                    line.order_id.with_context(skip_catering_price_sync=True).write(
+                        {
+                            "catering_hummus_unit_price": line.price_unit,
+                            "catering_hummus_price_manual": True,
+                        }
+                    )
+                elif line.catering_source == "premium":
+                    line.order_id.with_context(skip_catering_price_sync=True).write(
+                        {
+                            "catering_premium_unit_price": line.price_unit,
+                            "catering_premium_price_manual": True,
+                        }
+                    )
+                elif line.catering_source == "packaging":
+                    line.order_id.with_context(skip_catering_price_sync=True).write(
+                        {
+                            "catering_packaging_unit_price": line.price_unit,
+                            "catering_packaging_price_manual": True,
+                        }
+                    )
             if "discount" in vals:
                 updates["catering_keep_discount"] = True
             if "tax_id" in vals:

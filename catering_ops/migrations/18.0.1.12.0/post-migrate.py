@@ -68,6 +68,8 @@ def migrate(cr, version):
     moved_extras = 0
     held_prices = 0
     for order in orders:
+        if order.catering_legacy_moved:
+            continue
         if order.catering_package_type_id and not order.catering_main_ids:
             hummus = 0
             if order.catering_hummus:
@@ -87,6 +89,12 @@ def migrate(cr, version):
                     "price_unit": 0.0,
                 }
             )
+            row = order.catering_main_ids[:1]
+            product = order._catering_product_for_package(order.catering_package_type_id)
+            if row and product and not row.price_unit:
+                row.with_context(skip_catering_price_sync=True).write(
+                    {"price_unit": product.lst_price}
+                )
             moved_mains += 1
         existing_codes = set(
             extra.sheet_code for extra in order.catering_extra_ids if extra.sheet_code
@@ -102,13 +110,17 @@ def migrate(cr, version):
                     "product_id": product.id if product else False,
                     "name": product.name if product else label,
                     "quantity": qty,
-                    "uom_name": (product.uom_id.name if product else uom) or uom,
+                    "uom_name": (
+                        (product.catering_kitchen_unit if product else "")
+                        or uom
+                    ),
                     "sheet_code": sheet_code,
                     "price_unit": product.lst_price if product else 0.0,
                     "is_kitchen_note": False,
                 }
             )
             moved_extras += 1
+        order.catering_legacy_moved = True
         if order.order_line and order.catering_price_sync:
             order.catering_price_sync = False
             held_prices += 1

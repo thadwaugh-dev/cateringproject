@@ -29,6 +29,12 @@
         "data/extras_opt_in_deactivate.xml",
         "data/cz_comparison_update.xml",
     ],
+    "assets": {
+        "web.assets_backend": [
+            "catering_ops/static/src/js/catering_menu_many2one.js",
+            "catering_ops/static/src/css/catering_menu_many2one.css",
+        ],
+    },
     "installable": True,
     "application": True,
 }

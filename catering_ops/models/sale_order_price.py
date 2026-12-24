@@ -26,6 +26,10 @@ class SaleOrderPrice(models.Model):
     catering_premium_unit_price = fields.Float(copy=True, digits="Product Price")
     catering_packaging_unit_price = fields.Float(copy=True, digits="Product Price")
     catering_delivery_unit_price = fields.Float(copy=True, digits="Product Price")
+    catering_hummus_price_manual = fields.Boolean(copy=True, default=False)
+    catering_premium_price_manual = fields.Boolean(copy=True, default=False)
+    catering_packaging_price_manual = fields.Boolean(copy=True, default=False)
+    catering_delivery_price_manual = fields.Boolean(copy=True, default=False)
 
     def _compute_catering_price_notice(self):
         for order in self:
@@ -83,19 +87,20 @@ class SaleOrderPrice(models.Model):
                 # Named extras without a product cannot be priced.
                 if extra.name:
                     missing.append(extra.name)
-        if not missing:
-            if not self.catering_price_sync and self._catering_has_content():
-                return (
-                    "This order already had Order Lines. "
-                    "Click Build prices from Catering tab to connect them. "
-                    "Existing lines and totals were left as they are."
-                )
-            return False
-        company = self.company_id.name or "this company"
-        return (
-            "No price in %s for: %s. The order was saved and the sheets can still be computed."
-            % (company, ", ".join(missing))
-        )
+        parts = []
+        if missing:
+            company = self.company_id.name or "this company"
+            parts.append(
+                "No price in %s for: %s. The order was saved and the sheets can still be computed."
+                % (company, ", ".join(missing))
+            )
+        if not self.catering_price_sync and self._catering_has_content():
+            parts.append(
+                "This order already had Order Lines. "
+                "Click Build prices from Catering tab to connect them. "
+                "Existing lines and totals were left as they are."
+            )
+        return "\n".join(parts) if parts else False
 
     def _catering_has_content(self):
         self.ensure_one()
@@ -106,23 +111,44 @@ class SaleOrderPrice(models.Model):
             or self.catering_delivery
         )
 
-    def _catering_guard_price_edit(self):
+    def _catering_price_block_reason(self):
         self.ensure_one()
         if self.state == "cancel":
-            raise UserError(
-                "This order is cancelled. Catering prices were not changed."
-            )
+            return "This order is cancelled. Catering prices were not changed."
         if self.locked:
-            raise UserError(
-                "This order is locked. Unlock it before changing catering prices."
-            )
+            return "This order is locked. Unlock it before changing catering prices."
         invoiced = self.order_line.filtered(
             lambda line: line.catering_generated and line.qty_invoiced
         )
         if invoiced:
-            raise UserError(
-                "This order already has an invoice. Catering prices were not changed."
-            )
+            return "This order already has an invoice. Catering prices were not changed."
+        return False
+
+    def _catering_guard_price_edit(self):
+        self.ensure_one()
+        reason = self._catering_price_block_reason()
+        if reason:
+            raise UserError(reason)
+
+    def _catering_priced_lines_would_change(self):
+        self.ensure_one()
+        wanted = {item["key"]: item for item in self._catering_wanted_lines()}
+        existing = {}
+        for line in self.order_line.filtered("catering_generated"):
+            key = self._catering_line_key(line)
+            if key:
+                existing[key] = line
+        if set(wanted) != set(existing):
+            return True
+        for key, item in wanted.items():
+            line = existing[key]
+            if line.product_id != item["product"]:
+                return True
+            if abs((line.product_uom_qty or 0.0) - item["qty"]) > 0.0001:
+                return True
+            if not line.catering_keep_price and abs((line.price_unit or 0.0) - item["price"]) > 0.0001:
+                return True
+        return False
 
     def _catering_wanted_lines(self):
         """Return the generated lines this order should have, in print order."""
@@ -136,6 +162,9 @@ class SaleOrderPrice(models.Model):
             price = row.price_unit or 0.0
             if not row.price_manual and not price:
                 price = product.lst_price
+                row.with_context(skip_catering_price_sync=True).write(
+                    {"price_unit": price}
+                )
             wanted.append(
                 {
                     "key": ("main", row.id),
@@ -154,7 +183,11 @@ class SaleOrderPrice(models.Model):
         hummus_people = sum(self.catering_main_ids.mapped("hummus_qty"))
         hummus_product = self._catering_product_by_role("hummus_addon")
         if hummus_people and hummus_product:
-            price = self.catering_hummus_unit_price or hummus_product.lst_price
+            price = (
+                self.catering_hummus_unit_price
+                if self.catering_hummus_price_manual
+                else (self.catering_hummus_unit_price or hummus_product.lst_price)
+            )
             wanted.append(
                 {
                     "key": ("hummus", 0),
@@ -173,7 +206,11 @@ class SaleOrderPrice(models.Model):
         premium = sum(row._premium_guest_total() for row in self.catering_main_ids)
         premium_product = self._catering_product_by_role("premium_meat")
         if premium and premium_product:
-            price = self.catering_premium_unit_price or premium_product.lst_price
+            price = (
+                self.catering_premium_unit_price
+                if self.catering_premium_price_manual
+                else (self.catering_premium_unit_price or premium_product.lst_price)
+            )
             wanted.append(
                 {
                     "key": ("premium", 0),
@@ -192,7 +229,11 @@ class SaleOrderPrice(models.Model):
         pack_product = self._catering_product_by_role("packaging")
         pack_qty = self.catering_packaging_qty or 0
         if self.catering_packaging and pack_qty and pack_product:
-            price = self.catering_packaging_unit_price or pack_product.lst_price
+            price = (
+                self.catering_packaging_unit_price
+                if self.catering_packaging_price_manual
+                else (self.catering_packaging_unit_price or pack_product.lst_price)
+            )
             wanted.append(
                 {
                     "key": ("packaging", 0),
@@ -219,6 +260,9 @@ class SaleOrderPrice(models.Model):
             price = extra.price_unit or 0.0
             if not extra.price_manual and not price:
                 price = extra.product_id.lst_price
+                extra.with_context(skip_catering_price_sync=True).write(
+                    {"price_unit": price}
+                )
             wanted.append(
                 {
                     "key": ("extra", extra.id),
@@ -236,7 +280,11 @@ class SaleOrderPrice(models.Model):
             seq += 1
         delivery_product = self._catering_product_by_role("delivery")
         if self.catering_delivery and delivery_product:
-            price = self.catering_delivery_unit_price or delivery_product.lst_price
+            price = (
+                self.catering_delivery_unit_price
+                if self.catering_delivery_price_manual
+                else (self.catering_delivery_unit_price or delivery_product.lst_price)
+            )
             wanted.append(
                 {
                     "key": ("delivery", 0),
@@ -266,13 +314,29 @@ class SaleOrderPrice(models.Model):
         self.ensure_one()
         vals = {}
         for item in wanted:
-            if item["source"] == "hummus" and not self.catering_hummus_unit_price:
+            if (
+                item["source"] == "hummus"
+                and not self.catering_hummus_price_manual
+                and not self.catering_hummus_unit_price
+            ):
                 vals["catering_hummus_unit_price"] = item["price"]
-            elif item["source"] == "premium" and not self.catering_premium_unit_price:
+            elif (
+                item["source"] == "premium"
+                and not self.catering_premium_price_manual
+                and not self.catering_premium_unit_price
+            ):
                 vals["catering_premium_unit_price"] = item["price"]
-            elif item["source"] == "packaging" and not self.catering_packaging_unit_price:
+            elif (
+                item["source"] == "packaging"
+                and not self.catering_packaging_price_manual
+                and not self.catering_packaging_unit_price
+            ):
                 vals["catering_packaging_unit_price"] = item["price"]
-            elif item["source"] == "delivery" and not self.catering_delivery_unit_price:
+            elif (
+                item["source"] == "delivery"
+                and not self.catering_delivery_price_manual
+                and not self.catering_delivery_unit_price
+            ):
                 vals["catering_delivery_unit_price"] = item["price"]
         if vals:
             self.with_context(skip_catering_price_sync=True).write(vals)
@@ -285,7 +349,10 @@ class SaleOrderPrice(models.Model):
                 continue
             if not order.id:
                 continue
-            order._catering_guard_price_edit()
+            if order._catering_price_block_reason():
+                if order._catering_priced_lines_would_change():
+                    order._catering_guard_price_edit()
+                continue
             wanted = order._catering_wanted_lines()
             order._catering_store_charge_prices(wanted)
             existing = {}
@@ -308,14 +375,11 @@ class SaleOrderPrice(models.Model):
                     }
                     if line.product_id != item["product"]:
                         updates["product_id"] = item["product"].id
-                    if not line.catering_keep_price:
-                        source_manual = False
-                        if item["source"] == "main" and item["main"]:
-                            source_manual = item["main"].price_manual
-                        elif item["source"] == "extra" and item["extra"]:
-                            source_manual = item["extra"].price_manual
-                        if source_manual or abs((line.price_unit or 0.0) - item["price"]) > 0.0001:
-                            updates["price_unit"] = item["price"]
+                    # The Catering tab is the source unless Order Lines was the last edit
+                    # and the row still shows that same price.
+                    if abs((line.price_unit or 0.0) - item["price"]) > 0.0001:
+                        updates["price_unit"] = item["price"]
+                        updates["catering_keep_price"] = False
                     line.write(updates)
                     # Pin the saved price. Odoo otherwise recomputes from the
                     # current product price on the next order save.

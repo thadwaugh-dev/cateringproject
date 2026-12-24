@@ -39,6 +39,16 @@ class ProductTemplate(models.Model):
         string="Catering sheet item",
         copy=False,
     )
+    catering_kitchen_unit = fields.Char(
+        string="Catering kitchen unit",
+        copy=False,
+        help="Printed on kitchen sheets. Does not change the product unit of measure.",
+    )
+    catering_menu_sequence = fields.Integer(
+        string="Catering menu order",
+        default=100,
+        copy=False,
+    )
 
 
 class ProductProduct(models.Model):
@@ -53,6 +63,24 @@ class ProductProduct(models.Model):
     catering_sheet_code = fields.Selection(
         related="product_tmpl_id.catering_sheet_code", store=True
     )
+    catering_kitchen_unit = fields.Char(
+        related="product_tmpl_id.catering_kitchen_unit", store=True
+    )
+    catering_menu_sequence = fields.Integer(
+        related="product_tmpl_id.catering_menu_sequence", store=True
+    )
+
+    @api.model
+    def name_search(self, name="", args=None, operator="ilike", limit=100):
+        result = super().name_search(name=name, args=args, operator=operator, limit=limit)
+        if not self.env.context.get("catering_menu_choice") or not result:
+            return result
+        products = self.browse([row[0] for row in result])
+        order = {
+            product.id: (product.catering_menu_sequence or 100, product.name or "")
+            for product in products
+        }
+        return sorted(result, key=lambda row: order.get(row[0], (100, row[1])))
 
     @api.depends_context(
         "display_default_code",

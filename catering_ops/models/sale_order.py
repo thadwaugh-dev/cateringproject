@@ -119,6 +119,15 @@ class SaleOrder(models.Model):
     catering_is_order = fields.Boolean(
         string="Catering order", compute="_compute_catering_is_order"
     )
+    catering_legacy_moved = fields.Boolean(
+        string="Catering rows migrated", default=False, copy=True
+    )
+    catering_kitchen_warning = fields.Text(
+        string="Kitchen warning", compute="_compute_catering_kitchen_warning"
+    )
+    catering_paid_warning = fields.Text(
+        string="Payment warning", compute="_compute_catering_paid_warning"
+    )
     catering_mains_summary = fields.Char(
         string="Mains", compute="_compute_catering_mains_summary"
     )
@@ -187,6 +196,64 @@ class SaleOrder(models.Model):
     def _compute_catering_mains_summary(self):
         for order in self:
             order.catering_mains_summary = order._catering_mains_summary_text()
+
+    def _catering_missing_meat_text(self):
+        self.ensure_one()
+        labels = {
+            "steak": ("steak_count", "steak"),
+            "salmon": ("salmon_count", "salmon"),
+            "lamb": ("lamb_count", "lamb"),
+        }
+        warnings = []
+        Rule = self.env["catering.package.rule"]
+        for row in self.catering_main_ids:
+            package = row.package_type_id
+            if not package:
+                continue
+            for code, (field_name, label) in labels.items():
+                if not (row[field_name] or 0):
+                    continue
+                option = self.env["catering.main.option"].search(
+                    [("code", "=", code)], limit=1
+                )
+                rule = Rule.search(
+                    [
+                        ("package_type_id", "=", package.id),
+                        ("main_option_id", "=", option.id),
+                        ("active", "=", True),
+                    ],
+                    limit=1,
+                )
+                if not rule:
+                    warnings.append(
+                        "No kitchen amount is set for %s on %s - check with the office"
+                        % (label, package.name or "this package")
+                    )
+        return "\n".join(warnings)
+
+    @api.depends(
+        "catering_main_ids.package_type_id",
+        "catering_main_ids.steak_count",
+        "catering_main_ids.salmon_count",
+        "catering_main_ids.lamb_count",
+    )
+    def _compute_catering_kitchen_warning(self):
+        for order in self:
+            order.catering_kitchen_warning = order._catering_missing_meat_text()
+
+    @api.depends("catering_paid", "amount_total", "catering_payment_ids.amount", "catering_payment_ids.status")
+    def _compute_catering_paid_warning(self):
+        for order in self:
+            order.catering_paid_warning = False
+            if not order.catering_paid:
+                continue
+            payment = order._catering_paid_payment()
+            paid = payment.amount if payment else 0.0
+            if abs((order.amount_total or 0.0) - (paid or 0.0)) > 0.009:
+                order.catering_paid_warning = (
+                    "This order is marked Paid, but the order total is %.2f and the amount paid is %.2f."
+                    % (order.amount_total or 0.0, paid or 0.0)
+                )
 
     def _catering_mains_summary_text(self):
         self.ensure_one()
@@ -426,17 +493,7 @@ class SaleOrder(models.Model):
             )
             if code == sheet_code:
                 total += extra.quantity or 0.0
-        if total:
-            return total
-        legacy = {
-            "cookie": self.catering_cookie_qty,
-            "baklava": self.catering_baklava_qty,
-            "mini_baklava": self.catering_mini_baklava_qty,
-            "dessert_triangle": self.catering_dessert_triangle_qty,
-            "sweet_tea": self.catering_sweet_tea_qty,
-            "unsweet_tea": self.catering_unsweet_tea_qty,
-        }
-        return float(legacy.get(sheet_code) or 0.0)
+        return total
 
     def _catering_rule_dicts(self, package):
         rules = self.env["catering.package.rule"].search(
@@ -511,6 +568,9 @@ class SaleOrder(models.Model):
             "header_order_number": self.name or "",
             "guest_count": self.catering_guest_count or 0,
             "header_mains": self._catering_mains_summary_text(),
+            "header_warning": self._catering_missing_meat_text()
+            if sheet_type == "food"
+            else "",
         }
         if sheet_type == "driver":
             client_name = partner.display_name if partner else ""
@@ -624,6 +684,18 @@ class SaleOrder(models.Model):
                 unsweet_tea_qty=unsweet_tea_qty,
                 guest_count=order.catering_guest_count or 0,
             )
+            dessert_notes = {}
+            for extra in order.catering_extra_ids:
+                code = extra.sheet_code or (
+                    extra.product_id.catering_sheet_code if extra.product_id else False
+                )
+                note = (extra.note or "").strip()
+                if code and note:
+                    dessert_notes.setdefault(code, []).append(note)
+            for line in opt_in:
+                notes = dessert_notes.get(line.get("item_code") or "")
+                if notes:
+                    line["name"] = "%s — %s" % (line["name"], "; ".join(notes))
             enriched = enrich_lines(
                 raw,
                 needs_ice=order.catering_needs_ice,

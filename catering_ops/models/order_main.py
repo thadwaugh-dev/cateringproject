@@ -111,6 +111,8 @@ class CateringOrderMain(models.Model):
             product = row.order_id._catering_product_for_package(row.package_type_id)
             menu = product.lst_price if product else 0.0
             row.price_manual = bool(product) and abs((row.price_unit or 0.0) - menu) > 0.0001
+            if (row.price_unit or 0.0) == 0.0:
+                row.price_manual = True
 
     def action_use_menu_price(self):
         for row in self:
@@ -137,6 +139,13 @@ class CateringOrderMain(models.Model):
         res = super().write(vals)
         if self.env.context.get("skip_catering_price_sync"):
             return res
+        if "price_unit" in vals:
+            lines = self.env["sale.order.line"].search(
+                [("catering_main_id", "in", self.ids), ("catering_generated", "=", True)]
+            )
+            lines.with_context(skip_catering_price_sync=True).write(
+                {"catering_keep_price": False}
+            )
         self.mapped("order_id")._catering_after_mains_changed()
         return res
 

@@ -3,7 +3,10 @@
 from odoo.exceptions import UserError, ValidationError
 from odoo.tests.common import TransactionCase, tagged
 
-from odoo.addons.catering_ops.product_roles import FAYETTEVILLE_PRODUCT_ROLES
+from odoo.addons.catering_ops.product_roles import (
+    FAYETTEVILLE_KITCHEN_UNITS,
+    FAYETTEVILLE_PRODUCT_ROLES,
+)
 
 
 PRODUCTS = [
@@ -75,6 +78,12 @@ class TestCateringOrderEntry(TransactionCase):
                     "catering_role": role,
                     "catering_package_type_id": package.id if package else False,
                     "catering_sheet_code": sheet or False,
+                    "catering_kitchen_unit": (
+                        FAYETTEVILLE_KITCHEN_UNITS.get(code) or (False, 100)
+                    )[0],
+                    "catering_menu_sequence": (
+                        FAYETTEVILLE_KITCHEN_UNITS.get(code) or (False, 100)
+                    )[1],
                 }
             )
             cls.products[code] = tmpl.product_variant_id
@@ -476,3 +485,250 @@ class TestCateringOrderEntry(TransactionCase):
         self.assertEqual(order.order_line, before)
         self.assertTrue(order.order_line.catering_generated)
         self.assertEqual(order.order_line.product_uom_qty, 10)
+
+    def _assert_price_agrees(self, row, line, price):
+        row.invalidate_recordset()
+        line.invalidate_recordset()
+        line.order_id.invalidate_recordset()
+        self.assertAlmostEqual(row.price_unit, price, places=2)
+        self.assertAlmostEqual(row.price_subtotal, price * (row.guest_count if "guest_count" in row._fields else row.quantity), places=2)
+        self.assertAlmostEqual(line.price_unit, price, places=2)
+
+    def test_main_special_price_then_second_catering_edit(self):
+        order = self._order(delivery=False)
+        row = self._main(order, self.buffet, 10, chicken=10)
+        row.write({"price_unit": 12.00, "price_manual": True})
+        line = order.order_line.filtered(lambda item: item.catering_source == "main")
+        self._assert_price_agrees(row, line, 12.00)
+        row.write({"price_unit": 11.00, "price_manual": True})
+        self._assert_price_agrees(row, line, 11.00)
+        self.assertAlmostEqual(order.amount_untaxed, 110.00, places=2)
+
+    def test_extra_special_price_then_second_catering_edit(self):
+        order = self._order(delivery=False)
+        extra = self._extra(order, "FAY-WATER", 2)
+        extra.write({"price_unit": 1.50, "price_manual": True})
+        line = order.order_line.filtered(lambda item: item.catering_source == "extra")
+        self._assert_price_agrees(extra, line, 1.50)
+        extra.write({"price_unit": 1.25, "price_manual": True})
+        self._assert_price_agrees(extra, line, 1.25)
+        self.assertAlmostEqual(order.amount_untaxed, 2.50, places=2)
+
+    def test_order_line_price_then_catering_row_price_wins(self):
+        order = self._order(delivery=False)
+        row = self._main(order, self.buffet, 10, chicken=10)
+        line = order.order_line.filtered(lambda item: item.catering_source == "main")
+        line.write({"price_unit": 12.00})
+        self._assert_price_agrees(row, line, 12.00)
+        row.write({"price_unit": 10.50, "price_manual": True})
+        self._assert_price_agrees(row, line, 10.50)
+        extra = self._extra(order, "FAY-COOKIE", 4)
+        extra_line = order.order_line.filtered(lambda item: item.catering_source == "extra")
+        extra_line.write({"price_unit": 1.00})
+        self._assert_price_agrees(extra, extra_line, 1.00)
+        extra.write({"price_unit": 0.80, "price_manual": True})
+        self._assert_price_agrees(extra, extra_line, 0.80)
+
+    def test_menu_price_button_restores_row_and_line(self):
+        order = self._order(delivery=False)
+        row = self._main(order, self.buffet, 10, chicken=10)
+        row.write({"price_unit": 12.00, "price_manual": True})
+        row.action_use_menu_price()
+        line = order.order_line.filtered(lambda item: item.catering_source == "main")
+        self._assert_price_agrees(row, line, 13.99)
+        extra = self._extra(order, "FAY-WATER", 1)
+        extra.write({"price_unit": 1.00, "price_manual": True})
+        extra.action_use_menu_price()
+        extra_line = order.order_line.filtered(lambda item: item.catering_extra_id == extra)
+        self._assert_price_agrees(extra, extra_line, 1.99)
+
+    def test_zero_price_stays_zero_on_later_saves(self):
+        order = self._order(delivery=True)
+        row = self._main(order, self.buffet, 10, chicken=10)
+        extra = self._extra(order, "FAY-WATER", 2)
+        row.write({"price_unit": 0.0, "price_manual": True})
+        extra.write({"price_unit": 0.0, "price_manual": True})
+        delivery = order.order_line.filtered(lambda item: item.catering_source == "delivery")
+        delivery.write({"price_unit": 0.0})
+        order.write({"catering_needs_ice": False})
+        order.write({"catering_needs_ice": True})
+        row.invalidate_recordset()
+        extra.invalidate_recordset()
+        delivery.invalidate_recordset()
+        main_line = order.order_line.filtered(lambda item: item.catering_source == "main")
+        extra_line = order.order_line.filtered(lambda item: item.catering_source == "extra")
+        self.assertEqual(row.price_unit, 0.0)
+        self.assertEqual(main_line.price_unit, 0.0)
+        self.assertEqual(extra.price_unit, 0.0)
+        self.assertEqual(extra_line.price_unit, 0.0)
+        self.assertEqual(delivery.price_unit, 0.0)
+        self.assertAlmostEqual(order.amount_untaxed, 0.0, places=2)
+
+    def _legacy_order(self, with_lines):
+        order = self.env["sale.order"].with_company(self.company).create(
+            {
+                "partner_id": self.partner.id,
+                "company_id": self.company.id,
+                "catering_venue_id": self.venue.id,
+                "catering_delivery": False,
+            }
+        )
+        order.with_context(
+            skip_catering_price_sync=True, skip_catering_total_refresh=True
+        ).write(
+            {
+                "catering_package_type_id": self.buffet.id,
+                "catering_guest_count": 20,
+                "catering_chicken_count": 20,
+                "catering_cookie_qty": 20,
+            }
+        )
+        if with_lines:
+            self.env["sale.order.line"].with_context(skip_catering_price_sync=True).create(
+                {
+                    "order_id": order.id,
+                    "product_id": self.products["FAY-BUFFET"].id,
+                    "product_uom_qty": 20,
+                    "price_unit": 13.99,
+                }
+            )
+        return order
+
+    def test_migrated_dessert_rows_are_the_only_sheet_source(self):
+        import importlib.util
+
+        spec = importlib.util.spec_from_file_location(
+            "catering_migrate_120",
+            "/agent/repos/cateringproject/catering_ops/migrations/18.0.1.12.0/post-migrate.py",
+        )
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        order = self._legacy_order(with_lines=True)
+        module.migrate(self.env.cr, "18.0.1.11.0")
+        cookie = order.catering_extra_ids.filtered(lambda extra: extra.sheet_code == "cookie")
+        self.assertEqual(cookie.quantity, 20)
+        cookie.unlink()
+        order.action_compute_catering_prep()
+        self.assertEqual(self._sheet_qty(order, "food", "cookie"), 0)
+        module.migrate(self.env.cr, "18.0.1.12.0")
+        self.assertFalse(order.catering_extra_ids.filtered(lambda extra: extra.sheet_code == "cookie"))
+        copy = order.copy()
+        copy.action_compute_catering_prep()
+        self.assertEqual(self._sheet_qty(copy, "food", "cookie"), 0)
+
+    def test_migrated_row_price_matches_generated_line(self):
+        import importlib.util
+
+        spec = importlib.util.spec_from_file_location(
+            "catering_migrate_120b",
+            "/agent/repos/cateringproject/catering_ops/migrations/18.0.1.12.0/post-migrate.py",
+        )
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        order = self._legacy_order(with_lines=False)
+        module.migrate(self.env.cr, "18.0.1.11.0")
+        row = order.catering_main_ids
+        self.assertTrue(order.catering_price_sync)
+        order.write({"catering_needs_ice": True})
+        line = order.order_line.filtered(lambda item: item.catering_source == "main")
+        row.invalidate_recordset()
+        self.assertAlmostEqual(row.price_unit, 13.99, places=2)
+        self.assertAlmostEqual(line.price_unit, row.price_unit, places=2)
+        cookie = order.catering_extra_ids.filtered(lambda extra: extra.sheet_code == "cookie")
+        cookie_line = order.order_line.filtered(lambda item: item.catering_extra_id == cookie)
+        self.assertAlmostEqual(cookie.price_unit, 1.25, places=2)
+        self.assertAlmostEqual(cookie_line.price_unit, cookie.price_unit, places=2)
+
+    def test_invoiced_order_still_saves_kitchen_only_changes(self):
+        self.env["account.chart.template"].try_loading(
+            "generic_coa", self.company, install_demo=False
+        )
+        order = self._order(delivery=False)
+        self._main(order, self.buffet, 10, chicken=10)
+        order.action_confirm()
+        order._create_invoices()
+        order.write({"catering_pita_cut_style": "grilled", "catering_needs_ice": False})
+        self.env["catering.order.extra"].create(
+            {
+                "order_id": order.id,
+                "is_kitchen_note": True,
+                "name": "PRACTICE no onion",
+                "quantity": 1,
+            }
+        )
+        self.assertEqual(order.catering_pita_cut_style, "grilled")
+        self.assertFalse(order.catering_needs_ice)
+        self.assertTrue(order.catering_note_ids)
+        row = order.catering_main_ids
+        with self.assertRaises(UserError):
+            row.write({"guest_count": 12, "chicken_count": 12})
+
+    def test_dessert_note_prints_on_food_sheet(self):
+        order = self._order(delivery=False)
+        self._main(order, self.buffet, 10, chicken=10)
+        extra = self._extra(order, "FAY-COOKIE", 10)
+        extra.write({"note": "PRACTICE nut allergy"})
+        order.action_compute_catering_prep()
+        names = " ".join(order.catering_food_sheet_id.line_ids.mapped("name"))
+        self.assertIn("PRACTICE nut allergy", names)
+
+    def test_unpriced_and_held_prices_show_both_notices(self):
+        order = self._order(delivery=False)
+        self._main(order, self.buffet, 10, chicken=10)
+        self.env["catering.order.extra"].create(
+            {
+                "order_id": order.id,
+                "name": "PRACTICE free text platter",
+                "quantity": 1,
+            }
+        )
+        order.with_context(skip_catering_price_sync=True).write({"catering_price_sync": False})
+        order.invalidate_recordset(["catering_price_notice"])
+        notice = order.catering_price_notice or ""
+        self.assertIn("No price", notice)
+        self.assertIn("Build prices from Catering tab", notice)
+
+    def test_extra_uses_kitchen_unit_not_odoo_units(self):
+        order = self._order(delivery=False)
+        extra = self._extra(order, "FAY-TEA-SWEET", 1)
+        self.assertEqual(extra.uom_name, "gallon")
+        self.assertNotEqual(self.products["FAY-TEA-SWEET"].uom_id.name, "gallon")
+        order.action_compute_catering_prep()
+        tea = order.catering_food_sheet_id.line_ids.filtered(
+            lambda line: line.item_code == "sweet_tea"
+        )
+        self.assertEqual(tea.uom_name, "gallon")
+
+    def test_pita_bar_premium_meat_warns_without_inventing_food(self):
+        order = self._order(delivery=False)
+        self._main(order, self.byop, 4, chicken=2, steak=2)
+        self.assertIn(
+            "No kitchen amount is set for steak on Build Your Own Pita Bar",
+            order.catering_kitchen_warning or "",
+        )
+        order.action_compute_catering_prep()
+        self.assertIn(
+            "No kitchen amount is set for steak on Build Your Own Pita Bar",
+            order.catering_food_sheet_id.header_warning or "",
+        )
+        self.assertEqual(self._sheet_qty(order, "food", "steak_skewer"), 0)
+        premium = order.order_line.filtered(lambda line: line.catering_source == "premium")
+        self.assertEqual(premium.product_uom_qty, 2)
+
+    def test_paid_total_mismatch_is_a_notice_only(self):
+        order = self._order(delivery=False)
+        row = self._main(order, self.buffet, 10, chicken=10)
+        self.env["catering.payment"].create(
+            {
+                "order_id": order.id,
+                "amount": order.amount_total,
+                "status": "paid",
+            }
+        )
+        order.catering_paid = True
+        row.write({"guest_count": 12, "chicken_count": 12})
+        order.invalidate_recordset(["catering_paid_warning"])
+        warning = order.catering_paid_warning or ""
+        self.assertIn("amount paid", warning)
+        self.assertIn("%.2f" % order.amount_total, warning)
+        self.assertTrue(order.catering_paid)

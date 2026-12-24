@@ -39,6 +39,38 @@ FAYETTEVILLE_PRODUCT_ROLES = {
     "FAY-INDIV-PACK": ("packaging", False, False),
 }
 
+# Kitchen units and menu order. Odoo units of measure stay unchanged.
+FAYETTEVILLE_KITCHEN_UNITS = {
+    "FAY-SPINACH-SM": ("platter", 10),
+    "FAY-SPINACH-LG": ("platter", 11),
+    "FAY-VEG-SM": ("platter", 12),
+    "FAY-VEG-LG": ("platter", 13),
+    "FAY-DOLMA-SM": ("platter", 14),
+    "FAY-DOLMA-LG": ("platter", 15),
+    "FAY-RICE-SM": ("platter", 16),
+    "FAY-RICE-LG": ("platter", 17),
+    "FAY-PITA-SM": ("platter", 18),
+    "FAY-PITA-LG": ("platter", 19),
+    "FAY-SIGSAL-SM": ("platter", 20),
+    "FAY-SIGSAL-LG": ("platter", 21),
+    "FAY-DOLMA-EA": ("each", 22),
+    "FAY-SPINACH-EA": ("each", 23),
+    "FAY-HUMMUS-LB": ("lb", 30),
+    "FAY-TZATZIKI-LB": ("lb", 31),
+    "FAY-GYRO-LB": ("lb", 32),
+    "FAY-POTATO-LB": ("lb", 33),
+    "FAY-SOUP-QT": ("quart", 34),
+    "FAY-COOKIE": ("each", 40),
+    "FAY-BAKLAVA": ("each", 41),
+    "FAY-BAKLAVA-MINI": ("each", 42),
+    "FAY-TRIANGLES": ("each", 43),
+    "FAY-TEA-SWEET": ("gallon", 50),
+    "FAY-TEA-UNSWEET": ("gallon", 51),
+    "FAY-WATER": ("each", 52),
+    "FAY-HOTSAUCE": ("each", 60),
+    "FAY-DRESSING": ("each", 61),
+}
+
 EXTRA_ROLES = ("extra", "dessert", "tea_sweet", "tea_unsweet")
 SHEET_DESSERT_CODES = ("cookie", "baklava", "mini_baklava", "dessert_triangle")
 SHEET_TEA_CODES = ("sweet_tea", "unsweet_tea")
@@ -49,10 +81,13 @@ def role_vals_for_code(env, default_code):
     if not spec:
         return {}
     role, package_xmlid, sheet_code = spec
+    kitchen = FAYETTEVILLE_KITCHEN_UNITS.get(default_code or "")
     vals = {
         "catering_role": role,
         "catering_sheet_code": sheet_code or False,
         "catering_package_type_id": False,
+        "catering_kitchen_unit": kitchen[0] if kitchen else False,
+        "catering_menu_sequence": kitchen[1] if kitchen else 100,
     }
     if package_xmlid:
         package = env.ref(package_xmlid, raise_if_not_found=False)
