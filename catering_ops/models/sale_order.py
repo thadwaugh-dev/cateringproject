@@ -235,6 +235,45 @@ class SaleOrder(models.Model):
     # Compute only from the button (and open-sheet actions). Auto-compute on
     # every write made Save/Compute failures hard to see and easy to desync.
 
+    def _catering_address_lines(self, record):
+        if not record:
+            return []
+        lines = []
+        street = getattr(record, "street", "") or ""
+        street2 = getattr(record, "street2", "") or ""
+        if street:
+            lines.append(street)
+        if street2:
+            lines.append(street2)
+        city_line = ", ".join(
+            part
+            for part in (
+                record.city or "",
+                record.state_id.name if record.state_id else "",
+                record.zip or "",
+            )
+            if part
+        )
+        if city_line:
+            lines.append(city_line)
+        return lines
+
+    def _catering_event_text(self, when):
+        if not when:
+            return ""
+        tzname = self.env.user.tz or self.company_id.partner_id.tz or "America/Chicago"
+        local = fields.Datetime.context_timestamp(self.with_context(tz=tzname), when)
+        hour = int(local.strftime("%I"))
+        return "%s %s %d, %d %d:%s %s" % (
+            local.strftime("%a"),
+            local.strftime("%b"),
+            local.day,
+            local.year,
+            hour,
+            local.strftime("%M"),
+            local.strftime("%p"),
+        )
+
     def _catering_header_vals(self, sheet_type):
         self.ensure_one()
         partner = self.partner_id
@@ -243,22 +282,37 @@ class SaleOrder(models.Model):
             "guest_count": self.catering_guest_count or 0,
         }
         if sheet_type == "driver":
-            vals["header_partner_name"] = partner.display_name if partner else ""
-            vals["header_partner_phone"] = partner.phone or partner.mobile or ""
-            if partner:
-                parts = [
-                    partner.street or "",
-                    partner.street2 or "",
-                    partner.city or "",
-                    partner.state_id.name if partner.state_id else "",
-                    partner.zip or "",
-                ]
-                vals["header_partner_address"] = ", ".join(p for p in parts if p)
+            client_name = partner.display_name if partner else ""
+            client_phone = (partner.phone or partner.mobile or "") if partner else ""
+            vals["header_partner_name"] = client_name
+            vals["header_partner_phone"] = client_phone
+            lines = ["Deliver to"]
+            venue = self.catering_venue_id
+            if venue:
+                lines.append(venue.name or "")
+                address_lines = self._catering_address_lines(venue)
+                if address_lines:
+                    lines.extend(address_lines)
+                else:
+                    lines.append("ADDRESS MISSING - check with the office")
+                if venue.contact_name:
+                    lines.append(venue.contact_name)
+                if venue.phone:
+                    lines.append(venue.phone)
+                vals["header_partner_address"] = "\n".join(address_lines)
             else:
-                vals["header_partner_address"] = ""
+                address_lines = self._catering_address_lines(partner)
+                lines.extend(address_lines)
+                vals["header_partner_address"] = "\n".join(address_lines)
+            lines.append("Client")
+            if client_name:
+                lines.append(client_name)
+            if client_phone:
+                lines.append(client_phone)
+            vals["header_deliver_to"] = "\n".join(line for line in lines if line)
         else:
             event = getattr(self, "commitment_date", False) or self.date_order
-            vals["header_event_date"] = str(event) if event else ""
+            vals["header_event_date"] = self._catering_event_text(event)
             vals["header_ready_time"] = ""
         return vals
 

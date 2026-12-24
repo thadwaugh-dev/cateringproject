@@ -22,6 +22,7 @@ class CateringPrepSheet(models.Model):
     header_partner_name = fields.Char()
     header_partner_phone = fields.Char()
     header_partner_address = fields.Char()
+    header_deliver_to = fields.Text()
     header_event_date = fields.Char()
     header_ready_time = fields.Char()
     line_ids = fields.One2many(

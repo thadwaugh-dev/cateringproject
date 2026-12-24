@@ -13,11 +13,11 @@
                         <p t-if="doc.sheet_type == 'food'">
                             Event <span t-out="doc.header_event_date or ''"/>
                         </p>
-                        <p t-if="doc.sheet_type == 'driver'">
-                            <span t-out="doc.header_partner_name or ''"/>
-                            <span t-out="doc.header_partner_phone or ''"/>
-                            <span t-out="doc.header_partner_address or ''"/>
-                        </p>
+                        <div t-if="doc.sheet_type == 'driver'">
+                            <p t-foreach="(doc.header_deliver_to or '').split('\n')" t-as="line" style="margin: 0;">
+                                <span t-out="line"/>
+                            </p>
+                        </div>
                         <table class="table table-sm">
                             <thead>
                                 <tr>
