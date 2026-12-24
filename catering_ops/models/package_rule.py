@@ -62,3 +62,79 @@ class CateringPackageRule(models.Model):
                 ]
             ).write(vals)
         return True
+
+    @api.model
+    def apply_cz_comparison_updates(self):
+        """Apply the 2026-11-18 CaterZen comparison rules on install and upgrade.
+
+        Seed XML for Buffet is noupdate, so editing those files does not change
+        an existing database. This method only writes the approved rows:
+
+        - BYOP toppings (create if missing, otherwise set the approved qty)
+        - deactivate per-guest cup, ice, tong, and spoon rules
+
+        Protein, salad, hummus, tzatziki, dressing, rice, and pita rules are
+        not written. Nothing is deleted.
+        """
+        toppings = (
+            ("byop_lettuce", "Shredded lettuce", "handful", 1.0, 92),
+            ("byop_tomato", "Sliced tomato", "slice", 2.0, 93),
+            ("byop_onion", "Sliced onion", "ring", 3.0, 94),
+        )
+        package = self.env["catering.package.type"].search([("code", "=", "byop")], limit=1)
+        if package:
+            for item_code, name, uom_name, qty, sequence in toppings:
+                vals = {
+                    "name": name,
+                    "package_type_id": package.id,
+                    "item_code": item_code,
+                    "uom_name": uom_name,
+                    "apply_mode": "per_guest",
+                    "qty": qty,
+                    "sequence": sequence,
+                    "active": True,
+                    "is_addon": False,
+                    "display_round": "none",
+                }
+                existing = self.with_context(active_test=False).search(
+                    [
+                        ("package_type_id", "=", package.id),
+                        ("item_code", "=", item_code),
+                    ],
+                    limit=1,
+                )
+                if existing:
+                    existing.write(vals)
+                else:
+                    self.create(vals)
+        retired = self.with_context(active_test=False).search(
+            [("item_code", "in", ["cup", "ice", "small_spoon", "medium_spoon", "tongs"])]
+        )
+        if retired:
+            retired.write({"active": False})
+        return True
+
+    @api.model
+    def deactivate_legacy_opt_in_rules(self):
+        """Turn off old cookie, tea, and dessert-plate rules when those rows exist.
+
+        A fresh install never created these xml ids, so a missing record is
+        skipped. An upgraded database still has them, and they must stay
+        inactive. Quantity and every other field are left unchanged.
+        """
+        xmlids = (
+            "rule_buffet_cookie",
+            "rule_buffet_sweet_tea",
+            "rule_buffet_dessert_plate",
+            "rule_byop_cookie",
+            "rule_byop_sweet_tea",
+            "rule_byop_dessert_plate",
+            "rule_greek_salad_cookie",
+            "rule_greek_salad_sweet_tea",
+            "rule_greek_salad_dessert_plate",
+        )
+        for xmlid in xmlids:
+            rule = self.env.ref("catering_ops.%s" % xmlid, raise_if_not_found=False)
+            if rule and rule.active:
+                rule.active = False
+        return True

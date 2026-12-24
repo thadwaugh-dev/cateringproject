@@ -1,3 +1,17 @@
 ﻿__pycache__/
 *.py[cod]
 *.zip
+
+# Nightly Odoo backups from scripts/backup_odoo.ps1 stay off this repo.
+/OdooBackups/
+
+# Private Fayetteville client files stay off this public repo.
+clients.csv
+businesses.csv
+venues.csv
+rep_clinics.csv
+ezcater_people.csv
+overlap_little_rock.csv
+reconciliation.csv
+tabs_not_clinics.csv
+/fayetteville-clients/

@@ -24,14 +24,17 @@
                             <field name="sheet_type"/>
                             <field name="order_id"/>
                             <field name="guest_count"/>
+                            <field name="header_mains"/>
+                            <field name="header_warning" invisible="not header_warning"/>
                             <field name="header_order_number"/>
                         </group>
                         <group>
                             <field name="header_event_date" invisible="sheet_type != 'food'"/>
                             <field name="header_ready_time" invisible="sheet_type != 'food'"/>
-                            <field name="header_partner_name" invisible="sheet_type != 'driver'"/>
-                            <field name="header_partner_phone" invisible="sheet_type != 'driver'"/>
-                            <field name="header_partner_address" invisible="sheet_type != 'driver'"/>
+                            <field name="header_deliver_to" invisible="sheet_type != 'driver'"/>
+                            <field name="header_partner_name" invisible="1"/>
+                            <field name="header_partner_phone" invisible="1"/>
+                            <field name="header_partner_address" invisible="1"/>
                         </group>
                     </group>
                     <field name="line_ids">

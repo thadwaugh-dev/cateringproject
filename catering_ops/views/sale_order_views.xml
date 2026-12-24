@@ -5,45 +5,138 @@
         <field name="model">sale.order</field>
         <field name="inherit_id" ref="sale.view_order_form"/>
         <field name="arch" type="xml">
+            <xpath expr="//header" position="inside">
+                <button name="action_catering_stripe_charge" type="object" string="Charge" class="btn-primary"
+                    invisible="not catering_is_order or catering_paid"/>
+            </xpath>
+            <xpath expr="//group[@name='partner_details']/field[@name='partner_id']" position="after">
+                <field name="catering_venue_id" required="catering_is_order" placeholder="Delivery venue..."/>
+                <field name="catering_preferred_venue_ids" widget="many2many_tags" readonly="1" invisible="not catering_preferred_venue_ids"/>
+                <field name="catering_is_order" invisible="1"/>
+            </xpath>
             <xpath expr="//notebook" position="inside">
                 <page string="Catering" name="catering_ops">
                     <group>
                         <group>
-                            <field name="catering_package_type_id"/>
-                            <field name="catering_guest_count"/>
-                            <field name="catering_platter_total"/>
-                            <field name="catering_platter_status"/>
-                            <field name="catering_hummus"/>
-                            <field name="catering_hummus_qty" invisible="not catering_hummus"/>
+                            <field name="commitment_date" string="Event date and time"/>
+                            <field name="catering_guest_count" readonly="1"/>
+                            <field name="catering_mains_summary" readonly="1"/>
+                            <field name="catering_platter_status" readonly="1"/>
+                        </group>
+                        <group>
+                            <field name="catering_amount_untaxed" readonly="1"/>
+                            <field name="catering_amount_tax" readonly="1"/>
+                            <field name="catering_amount_total" readonly="1"/>
+                            <field name="currency_id" invisible="1"/>
+                        </group>
+                    </group>
+                    <div class="alert alert-warning" role="alert" invisible="not catering_price_notice">
+                        <field name="catering_price_notice" readonly="1"/>
+                    </div>
+                    <div class="alert alert-warning" role="alert" invisible="not catering_kitchen_warning">
+                        <field name="catering_kitchen_warning" readonly="1"/>
+                    </div>
+                    <div class="alert alert-warning" role="alert" invisible="not catering_paid_warning">
+                        <field name="catering_paid_warning" readonly="1"/>
+                    </div>
+                    <separator string="Main options"/>
+                    <field name="catering_main_ids">
+                        <list editable="bottom">
+                            <field name="sequence" widget="handle"/>
+                            <field name="package_type_id" width="160px"/>
+                            <field name="guest_count" width="60px"/>
+                            <field name="chicken_count" string="Chicken" width="58px"/>
+                            <field name="gyro_count" string="Gyro" width="50px"/>
+                            <field name="falafel_count" string="Falafel" width="58px"/>
+                            <field name="steak_count" string="Steak" width="50px"/>
+                            <field name="salmon_count" string="Salmon" width="58px"/>
+                            <field name="lamb_count" string="Lamb" width="50px"/>
+                            <field name="hummus_qty" string="Hummus" width="62px"/>
+                            <field name="platter_status" string="Check" width="70px"/>
+                            <field name="price_unit" width="70px"/>
+                            <field name="price_subtotal" width="75px"/>
+                            <field name="price_manual" column_invisible="1"/>
+                            <field name="company_id" column_invisible="1"/>
+                            <button name="action_use_menu_price" type="object" string="Menu price" icon="fa-undo" title="Use menu price"/>
+                        </list>
+                    </field>
+                    <group>
+                        <group>
                             <field name="catering_pita_cut_style"/>
                             <field name="catering_pita_grilled" invisible="catering_pita_cut_style != 'split'"/>
                             <field name="catering_pita_fried" invisible="catering_pita_cut_style != 'split'"/>
+                            <field name="catering_needs_ice"/>
                         </group>
-                        <group string="Platter guests (must equal Guest count)">
-                            <field name="catering_chicken_count"/>
-                            <field name="catering_gyro_count"/>
-                            <field name="catering_falafel_count"/>
-                            <field name="catering_steak_count"/>
-                            <field name="catering_salmon_count"/>
-                            <field name="catering_lamb_count"/>
+                        <group>
+                            <field name="catering_packaging"/>
+                            <field name="catering_packaging_qty" invisible="not catering_packaging"/>
+                            <field name="catering_packaging_qty_manual" invisible="1"/>
+                            <field name="catering_delivery"/>
                         </group>
                     </group>
-                    <group string="Desserts (qty 0 = off; multiple allowed)">
-                        <field name="catering_cookie_qty"/>
-                        <field name="catering_baklava_qty"/>
-                        <field name="catering_mini_baklava_qty"/>
-                        <field name="catering_dessert_triangle_qty"/>
-                    </group>
-                    <group string="Gallon tea (qty 0 = off; multiple allowed)">
-                        <field name="catering_sweet_tea_qty"/>
-                        <field name="catering_unsweet_tea_qty"/>
-                        <field name="catering_needs_ice"/>
-                    </group>
+                    <separator string="Add-ons and extras"/>
+                    <p class="text-muted">Pick a menu item. The price is filled in. Desserts and tea go here too.</p>
+                    <field name="catering_extra_ids" context="{'catering_menu_choice': True, 'display_default_code': False, 'default_is_kitchen_note': False}">
+                        <list editable="bottom">
+                            <field name="sequence" widget="handle"/>
+                            <field name="product_id" widget="catering_menu_many2one" options="{'no_create': True, 'no_open': True}" width="360px"/>
+                            <field name="name" optional="hide"/>
+                            <field name="quantity"/>
+                            <field name="uom_name"/>
+                            <field name="price_unit"/>
+                            <field name="price_subtotal"/>
+                            <field name="note"/>
+                            <field name="sheet_code" column_invisible="1"/>
+                            <field name="price_manual" column_invisible="1"/>
+                            <field name="is_kitchen_note" column_invisible="1"/>
+                            <field name="company_id" column_invisible="1"/>
+                            <button name="action_use_menu_price" type="object" string="Menu price" icon="fa-undo" title="Use menu price"/>
+                        </list>
+                    </field>
+                    <separator string="Kitchen notes"/>
+                    <p class="text-muted">Allergy or dietary notes. No product and no price. Use Add a line, or the Add a kitchen note button after the order is saved.</p>
+                    <field name="catering_note_ids" context="{'default_is_kitchen_note': True, 'default_quantity': 1}">
+                        <list editable="bottom">
+                            <field name="sequence" widget="handle"/>
+                            <field name="name" string="Note"/>
+                            <field name="note" string="Detail"/>
+                            <field name="is_kitchen_note" column_invisible="1"/>
+                            <field name="company_id" column_invisible="1"/>
+                        </list>
+                    </field>
                     <group>
+                        <button name="action_add_kitchen_note" type="object" string="Add a kitchen note" class="btn-secondary"/>
                         <button name="action_compute_catering_prep" type="object" string="Compute Prep Sheet" class="btn-primary"/>
                         <button name="action_open_food_sheet" type="object" string="Open Food Sheet" class="btn-secondary"/>
                         <button name="action_open_driver_sheet" type="object" string="Open Driver Pull Sheet" class="btn-secondary"/>
+                        <button name="action_catering_build_prices" type="object" string="Build prices from Catering tab" class="btn-secondary"
+                            invisible="catering_price_sync"/>
+                        <button name="action_catering_use_menu_prices" type="object" string="Use menu prices" class="btn-secondary"/>
+                        <field name="catering_price_sync" invisible="1"/>
                     </group>
+                    <group string="Payment">
+                        <field name="catering_paid" readonly="1"/>
+                        <field name="catering_card_brand" readonly="1"/>
+                        <field name="catering_card_last4" readonly="1"/>
+                    </group>
+                    <div class="alert alert-danger" role="alert" invisible="not catering_payment_error">
+                        <field name="catering_payment_error" readonly="1"/>
+                    </div>
+                    <separator string="Card payments"/>
+                    <field name="catering_payment_ids">
+                        <list create="false" delete="false" edit="false">
+                            <button name="action_refresh_card_details" type="object" string="Refresh card details" icon="fa-refresh"/>
+                            <field name="payment_date"/>
+                            <field name="amount"/>
+                            <field name="currency_id" column_invisible="1"/>
+                            <field name="status"/>
+                            <field name="payment_method_type" string="Type"/>
+                            <field name="brand"/>
+                            <field name="last4"/>
+                            <field name="stripe_payment_intent_id"/>
+                            <field name="error_message"/>
+                        </list>
+                    </field>
                     <separator string="Food Sheet (preview)"/>
                     <field name="catering_food_line_ids">
                         <list editable="bottom">
@@ -68,6 +161,84 @@
                     </field>
                 </page>
             </xpath>
+            <xpath expr="//field[@name='order_line']/list/field[@name='price_unit']" position="after">
+                <field name="catering_generated" column_invisible="1"/>
+                <button name="action_catering_use_menu_price" type="object" string="Use menu price" icon="fa-undo"
+                    invisible="not catering_generated"/>
+            </xpath>
         </field>
     </record>
+
+    <record id="view_sale_order_form_catering_ops_first_tab" model="ir.ui.view">
+        <field name="name">sale.order.form.catering.ops.first.tab</field>
+        <field name="model">sale.order</field>
+        <field name="inherit_id" ref="sale.view_order_form"/>
+        <field name="mode">primary</field>
+        <field name="arch" type="xml">
+            <xpath expr="//page[@name='order_lines']" position="before">
+                <xpath expr="//page[@name='catering_ops']" position="move"/>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="view_sale_order_tree_catering_venue" model="ir.ui.view">
+        <field name="name">sale.order.list.catering.venue</field>
+        <field name="model">sale.order</field>
+        <field name="inherit_id" ref="sale.sale_order_tree"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='partner_id']" position="after">
+                <field name="catering_venue_id" optional="show"/>
+                <field name="catering_mains_summary" optional="show"/>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="view_sales_order_filter_catering_venue" model="ir.ui.view">
+        <field name="name">sale.order.search.catering.venue</field>
+        <field name="model">sale.order</field>
+        <field name="inherit_id" ref="sale.view_sales_order_filter"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='partner_id']" position="after">
+                <field name="catering_venue_id" string="Venue"/>
+            </xpath>
+            <xpath expr="//filter[@name='customer']" position="after">
+                <filter string="Venue" name="group_catering_venue" context="{'group_by': 'catering_venue_id'}"/>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="action_catering_orders" model="ir.actions.act_window">
+        <field name="name">Orders</field>
+        <field name="res_model">sale.order</field>
+        <field name="view_mode">list,form</field>
+        <field name="search_view_id" ref="sale.view_sales_order_filter"/>
+        <field name="context">{'default_catering_delivery': True}</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">
+                Create an order
+            </p>
+            <p>
+                Search by customer or venue. A catering order needs both.
+            </p>
+        </field>
+    </record>
+
+    <record id="action_catering_orders_list_view" model="ir.actions.act_window.view">
+        <field name="sequence" eval="1"/>
+        <field name="view_mode">list</field>
+        <field name="view_id" ref="sale.sale_order_tree"/>
+        <field name="act_window_id" ref="action_catering_orders"/>
+    </record>
+    <record id="action_catering_orders_form_view" model="ir.actions.act_window.view">
+        <field name="sequence" eval="2"/>
+        <field name="view_mode">form</field>
+        <field name="view_id" ref="view_sale_order_form_catering_ops_first_tab"/>
+        <field name="act_window_id" ref="action_catering_orders"/>
+    </record>
+
+    <menuitem id="menu_catering_orders"
+        name="Orders"
+        parent="menu_catering_ops_root"
+        action="action_catering_orders"
+        sequence="3"/>
 </odoo>

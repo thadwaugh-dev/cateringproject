@@ -1,0 +1,34 @@
+; CateringOps Odoo 18 config for a 2 GB Lightsail instance.
+; setup.sh fills the blanks. Do not commit a filled copy.
+
+[options]
+admin_passwd = __ADMIN_PASSWD_HASH__
+db_host = 127.0.0.1
+db_port = 5432
+db_user = odoo
+db_password = __DB_PASSWORD__
+db_name = CateringOps
+dbfilter = ^CateringOps$
+list_db = False
+proxy_mode = True
+http_interface = 127.0.0.1
+http_port = 8069
+gevent_port = 8072
+workers = 2
+max_cron_threads = 1
+limit_memory_soft = 536870912
+limit_memory_hard = 671088640
+limit_request = 8192
+limit_time_cpu = 60
+limit_time_real = 120
+limit_time_real_cron = 300
+db_maxconn = 16
+logfile = /var/log/odoo/odoo-server.log
+log_level = info
+data_dir = /var/lib/odoo
+addons_path = /usr/lib/python3/dist-packages/odoo/addons,/opt/cateringproject
+
+; THAD ONLY. Type the Fayetteville live restricted key after the equals sign,
+; on the server, in this file. Do not paste it into chat, email, or git.
+; Leave the Little Rock key unset until that company goes live.
+catering_stripe_secret_key_fayetteville =
